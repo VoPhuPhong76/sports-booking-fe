@@ -1,0 +1,79 @@
+import { Link, useParams } from 'react-router'
+import { ArrowLeft, MapPin, Check, ListChecks } from 'lucide-react'
+import { useCourt } from '../queries'
+import { assetUrl } from '@/shared/utils/assets'
+import { ErrorState, LoadingState } from '@/shared/components/page-state'
+
+export function Component() {
+  const { id = '' } = useParams()
+  const court = useCourt(id)
+  if (court.isPending) return <LoadingState label="Đang tải thông tin sân…" />
+  if (court.isError)
+    return (
+      <div className="container page-container">
+        <ErrorState
+          error={court.error}
+          onRetry={() => {
+            void court.refetch()
+          }}
+        />
+      </div>
+    )
+  if (!court.data) return null
+  const data = court.data
+
+  return (
+    <article className="container page-container detail-page">
+      <Link to="/courts" className="back-link">
+        <ArrowLeft size={16} aria-hidden="true" />
+        Danh sách sân
+      </Link>
+      <div className="detail-heading">
+        <span className="eyebrow">{data.sportName}</span>
+        <h1>{data.name}</h1>
+        <p className="location">
+          <MapPin size={17} aria-hidden="true" />
+          {[data.address, data.ward, data.city].filter(Boolean).join(', ')}
+        </p>
+      </div>
+      {data.images.length > 0 && (
+        <div className="detail-gallery">
+          {[...data.images]
+            .sort((a, b) => Number(b.cover) - Number(a.cover))
+            .map((image) => (
+              <img
+                key={image.id}
+                src={assetUrl(image.url)}
+                alt={image.cover ? 'Ảnh đại diện ' + data.name : 'Không gian ' + data.name}
+                loading="lazy"
+              />
+            ))}
+        </div>
+      )}
+      <div className="detail-columns">
+        <section className="content-panel">
+          <h2>Về sân</h2>
+          <p className="preserve-lines">{data.description || 'Chủ sân chưa cập nhật mô tả.'}</p>
+          <h2>Tiện ích</h2>
+          {data.amenities.length ? (
+            <ul className="amenities-list">
+              {data.amenities.map((item) => (
+                <li key={item}>
+                  <Check size={17} aria-hidden="true" />
+                  {item}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="muted">Chưa cập nhật tiện ích.</p>
+          )}
+        </section>
+        <section className="content-panel">
+          <ListChecks size={23} aria-hidden="true" />
+          <h2>Nội quy sân</h2>
+          <p className="preserve-lines">{data.rules || 'Chủ sân chưa cập nhật nội quy.'}</p>
+        </section>
+      </div>
+    </article>
+  )
+}

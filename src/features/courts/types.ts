@@ -1,0 +1,38 @@
+import type { PageResponse } from '@/shared/api/types'
+
+export interface Sport {
+  id: string
+  code: string
+  name: string
+  description: string | null
+}
+export interface CourtImage {
+  id: string
+  url: string
+  cover: boolean
+  displayOrder: number
+}
+export interface Court {
+  id: string
+  ownerId: string
+  sportId: string
+  sportName: string
+  name: string
+  address: string
+  city: string
+  ward: string | null
+  description: string | null
+  status: 'DRAFT' | 'ACTIVE' | 'INACTIVE'
+  amenities: string[]
+  rules: string | null
+  images: CourtImage[]
+  coverImageUrl: string | null
+}
+export interface CourtFilters {
+  keyword?: string
+  city?: string
+  sportId?: string
+  page?: number
+  size?: number
+}
+export type CourtPage = PageResponse<Court>
