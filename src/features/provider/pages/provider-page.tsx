@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { courtsApi } from '@/features/courts/api'
 import { useAuth } from '@/shared/auth/use-auth'
 import { Button } from '@/shared/components/button'
@@ -40,6 +40,7 @@ export function Component() {
                   <th>Môn thể thao</th>
                   <th>Thành phố</th>
                   <th>Trạng thái</th>
+                  <th>Quản lý</th>
                 </tr>
               </thead>
               <tbody>
@@ -58,6 +59,9 @@ export function Component() {
                           ]
                         }
                       </span>
+                    </td>
+                    <td>
+                      <Link to={'/provider/courts/' + court.id + '/images'}>Quản lý ảnh</Link>
                     </td>
                   </tr>
                 ))}

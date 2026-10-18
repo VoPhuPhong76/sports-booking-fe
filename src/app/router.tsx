@@ -21,6 +21,10 @@ export const router = createBrowserRouter([
       {
         element: <ProtectedRoute roles={['PROVIDER']} />,
         children: [
+          {
+            path: 'provider/courts/:id/images',
+            lazy: () => import('@/features/provider/pages/court-images-page'),
+          },
           { path: 'provider', lazy: () => import('@/features/provider/pages/provider-page') },
         ],
       },

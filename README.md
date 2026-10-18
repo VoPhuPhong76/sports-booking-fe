@@ -46,12 +46,13 @@ có thể xem xét framework khi yêu cầu đó xuất hiện.
 - Đăng nhập, đăng xuất, tải thông tin tài khoản.
 - Khôi phục phiên khi reload, refresh token khi gặp 401, chỉ refresh một lần cho request đồng thời.
 - Trang chủ sân mẫu liệt kê sân thuộc tài khoản; role PROVIDER.
+- Shared uploader: direct PUT R2, progress/cancel/retry; quản lý ảnh sân có quyền sở hữu.
 - Shared button, field, loading/error/empty state, layout, biến môi trường, alias `@/`.
 - CI kiểm tra formatting, lint, typecheck, test, build và browser tests.
 - PR template và hướng dẫn chia nhánh.
 
 Đây là base để phát triển tiếp, chưa phải frontend hoàn chỉnh của toàn bộ SRS.
-Chưa có giao diện đăng ký/xác minh/OTP, tìm kiếm nâng cao, chỉnh sửa sân, upload ảnh,
+Chưa có giao diện đăng ký/xác minh/OTP, tìm kiếm nâng cao, chỉnh sửa thông tin sân,
 booking, thanh toán hoặc quản trị. Các API backend đó có thể được thêm theo mẫu trong features.
 
 ## Cấu trúc
@@ -137,3 +138,7 @@ hoặc dùng dev server khi muốn thử backend local.
 
 Xem `docs/workflow.md`. Main giữ base đã được review, mỗi task làm trên một nhánh.
 Source FE trong repo này; backend vẫn mở PR ở repo backend.
+
+## Upload R2
+
+Xem [shared uploads](docs/shared-uploads.md). Backend và bucket private phải được cấu hình trước khi dùng upload thật.

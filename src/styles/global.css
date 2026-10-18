@@ -1324,3 +1324,43 @@
     }
   }
 }
+
+/* Shared upload controls and consumer gallery. */
+.image-uploader {
+  padding: 1.5rem;
+  border: 1px solid var(--border, #dce5df);
+  border-radius: 16px;
+  margin-bottom: 2rem;
+}
+.image-uploader input[type='file'] {
+  display: block;
+  max-width: 100%;
+  margin-top: 0.75rem;
+}
+.image-uploader progress {
+  width: min(100%, 440px);
+  accent-color: #176b42;
+}
+.upload-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+.managed-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 1.5rem;
+}
+.managed-image {
+  border: 1px solid #dce5df;
+  border-radius: 16px;
+  padding: 1rem;
+  min-width: 0;
+}
+.managed-image img {
+  width: 100%;
+  aspect-ratio: 4/3;
+  object-fit: cover;
+  border-radius: 10px;
+}
