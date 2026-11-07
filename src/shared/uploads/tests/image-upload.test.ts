@@ -1,3 +1,4 @@
+import { session } from '@/shared/auth/session'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ImageUploadTask, putImage, validateImage, type UploadTicket } from '../image-upload'
 
@@ -54,10 +55,28 @@ const ticket = (): UploadTicket => ({
 const verified = { uploadId: 'upload-id', contentType: 'image/png', sizeBytes: 9, status: 'READY' }
 const envelope = (data: unknown) => Response.json({ code: 'SUCCESS', data })
 beforeEach(() => {
+  session.apply({
+    accessToken: 'upload-access',
+    refreshToken: 'upload-refresh',
+    tokenType: 'Bearer',
+    expiresIn: 900,
+    user: {
+      id: '11111111-1111-4111-8111-111111111111',
+      email: 'provider@example.test',
+      fullName: 'Provider',
+      phone: null,
+      status: 'ACTIVE',
+      roles: ['PROVIDER'],
+      permissions: [],
+    },
+  })
   FakeXhr.instances = []
   vi.stubGlobal('XMLHttpRequest', FakeXhr)
 })
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  session.clear()
+})
 
 describe('shared direct image upload', () => {
   it('rejects unsupported or oversized files before requesting an upload grant', () => {

@@ -1,11 +1,12 @@
 import { Navigate, Outlet, useLocation } from 'react-router'
 import { useAuth } from '@/shared/auth/use-auth'
-import { LoadingState } from '@/shared/components/page-state'
+import { SessionRestoreState } from './session-restore-state'
 
 export function ProtectedRoute({ roles }: { roles?: string[] }) {
   const auth = useAuth()
   const location = useLocation()
-  if (auth.status === 'restoring') return <LoadingState label="Đang khôi phục phiên đăng nhập…" />
+  if (auth.status === 'restoring' || auth.status === 'restore-unavailable')
+    return <SessionRestoreState unavailable={auth.status === 'restore-unavailable'} />
   if (!auth.user) {
     return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />
   }
