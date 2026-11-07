@@ -1,8 +1,10 @@
 import type { FormEvent } from 'react'
 import { useSearchParams } from 'react-router'
-import { Search, SlidersHorizontal } from 'lucide-react'
+import { MapPin, Search } from 'lucide-react'
 import { useCourts, useSports } from '../queries'
 import { CourtCard } from '../components/court-card'
+import { SportPicker } from '@/features/courts/components/sport-picker'
+import { FinderField } from '@/shared/components/finder-field'
 import { Button } from '@/shared/components/button'
 import { EmptyState, ErrorState, LoadingState } from '@/shared/components/page-state'
 import { readPage } from '@/shared/utils/format'
@@ -35,50 +37,43 @@ export function Component() {
     const next = new URLSearchParams(params)
     next.set('page', String(nextPage))
     setParams(next)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    window.scrollTo({
+      top: 0,
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+    })
   }
   return (
     <div className="container page-container">
-      <div className="page-heading">
+      <div className="page-heading catalogue-heading">
         <p className="eyebrow">KHÁM PHÁ SÂN</p>
         <h1>Tìm nơi cho trận đấu tiếp theo.</h1>
         <p className="muted">Chọn môn yêu thích và khu vực thuận tiện cho bạn.</p>
       </div>
       <form key={params.toString()} className="filter-bar" onSubmit={search} role="search">
-        <div className="filter-keyword">
-          <Search size={19} aria-hidden="true" />
-          <label className="sr-only" htmlFor="court-keyword">
-            Tên sân hoặc từ khóa
-          </label>
+        <FinderField id="court-keyword" label="Tên sân hoặc từ khóa" icon={Search}>
           <input
             id="court-keyword"
             name="keyword"
             defaultValue={params.get('keyword') || ''}
-            placeholder="Tên sân hoặc từ khóa"
+            placeholder="Nhập từ khóa"
           />
-        </div>
-        <div className="filter-control">
-          <label htmlFor="court-city">Thành phố</label>
+        </FinderField>
+        <FinderField id="court-city" label="Thành phố" icon={MapPin}>
           <input
             id="court-city"
             name="city"
             defaultValue={params.get('city') || ''}
             placeholder="Tất cả khu vực"
           />
-        </div>
-        <div className="filter-control">
-          <label htmlFor="court-sport">Môn thể thao</label>
-          <select id="court-sport" name="sportId" defaultValue={params.get('sportId') || ''}>
-            <option value="">Tất cả môn</option>
-            {sports.data?.map((sport) => (
-              <option key={sport.id} value={sport.id}>
-                {sport.name}
-              </option>
-            ))}
-          </select>
-        </div>
+        </FinderField>
+        <SportPicker
+          id="court-sport"
+          sports={sports.data}
+          defaultValue={params.get('sportId') || ''}
+          allLabel="Tất cả môn"
+        />
         <Button type="submit">
-          <SlidersHorizontal size={16} aria-hidden="true" />
+          <Search size={17} aria-hidden="true" />
           Tìm sân
         </Button>
       </form>

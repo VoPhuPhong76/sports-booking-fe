@@ -1,0 +1,95 @@
+.finder-field:has(.sport-picker) {
+  background: #f4f7f0;
+  border: 1px solid #dce6d8;
+}
+.sport-picker + .select-arrow {
+  color: var(--green);
+  transition: transform 0.18s ease;
+}
+@supports (appearance: base-select) and selector(::picker(select)) {
+  .finder-field .sport-picker,
+  .sport-picker::picker(select) {
+    appearance: base-select;
+  }
+  .sport-picker::picker-icon {
+    display: none;
+  }
+  .finder-field:has(.sport-picker) {
+    anchor-name: --sport-picker-field;
+  }
+  .sport-picker:open + .select-arrow {
+    transform: rotate(180deg);
+  }
+  .sport-picker::picker(select) {
+    position-anchor: --sport-picker-field;
+    position-area: none;
+    inset: anchor(bottom) auto auto anchor(left);
+    position-try-fallbacks: flip-block;
+    min-inline-size: min(max(anchor-size(width), 15rem), calc(100vw - 32px));
+    max-inline-size: calc(100vw - 32px);
+    max-block-size: min(20rem, 55dvh);
+    overflow-y: auto;
+    padding: 6px;
+    margin-block: 8px;
+    background: #fff;
+    color: var(--ink);
+    border: 1px solid #d1dfce;
+    border-radius: 14px;
+    box-shadow: 0 10px 32px #163b2926;
+    font: inherit;
+  }
+  .sport-picker option {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 48px;
+    padding: 7px 12px;
+    border-radius: 8px;
+    color: #274534;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  .sport-picker option + option {
+    margin-top: 3px;
+  }
+  .sport-picker option::before {
+    content: '';
+    flex: none;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: #e5efdf url('/favicon.svg') center / 22px no-repeat;
+  }
+  .sport-picker option[data-sport='BADMINTON']::before {
+    background: #b97d31 url('../assets/home/badminton.webp') 78% center / cover;
+  }
+  .sport-picker option[data-sport='FOOTBALL']::before {
+    background: #587449 url('../assets/home/football.webp') 83% center / cover;
+  }
+  .sport-picker option:checked {
+    color: var(--green);
+    background: #e8f2e2;
+    font-weight: 700;
+  }
+  .sport-picker option::checkmark {
+    order: 1;
+    margin-inline-start: auto;
+    color: var(--green);
+  }
+  .sport-picker option:hover {
+    background: #f1f5ec;
+  }
+  .sport-picker option:focus-visible {
+    outline: 2px solid #63866e;
+    outline-offset: -2px;
+  }
+  /* The catalogue places this field in the right-hand column on small screens. */
+  @media (max-width: 760px) {
+    .filter-bar .sport-picker::picker(select) {
+      inset-inline: auto anchor(right);
+    }
+  }
+}

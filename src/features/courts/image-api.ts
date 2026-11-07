@@ -1,6 +1,8 @@
 import { apiBlob, apiRequest } from '@/shared/api/client'
 import { readImage } from '@/shared/uploads/read-image'
 import type { CourtImage } from './types'
+import { session } from '@/shared/auth/session'
+import { requireCurrentUser } from '@/shared/auth/require-user'
 
 const base = (courtId: string) => '/provider/courts/' + encodeURIComponent(courtId) + '/images'
 export const courtImagesApi = {
@@ -15,8 +17,10 @@ export const courtImagesApi = {
   remove: (courtId: string, imageId: string) =>
     apiRequest<void>(base(courtId) + '/' + encodeURIComponent(imageId), { method: 'DELETE' }),
   content: async (courtId: string, imageId: string, signal?: AbortSignal) => {
+    const userId = requireCurrentUser(session.getSnapshot().user?.id)
     const path = base(courtId) + '/' + encodeURIComponent(imageId)
     const access = await apiRequest<{ url?: string | null }>(path + '/access', { signal })
+    requireCurrentUser(userId)
     return access.url ? readImage(access.url, signal) : apiBlob(path + '/content', { signal })
   },
 }

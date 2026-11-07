@@ -1,14 +1,18 @@
-import { ArrowUpRight, MapPin } from 'lucide-react'
+import { useState } from 'react'
+import { ArrowRight, MapPin } from 'lucide-react'
 import { Link } from 'react-router'
 import { assetUrl } from '@/shared/utils/assets'
 import type { Court } from '../types'
 
 export function CourtCard({ court }: { court: Court }) {
+  const [failedCover, setFailedCover] = useState<string>()
+  const cover = court.coverImageUrl ? assetUrl(court.coverImageUrl) : undefined
+  const detailPath = '/courts/' + court.id
   return (
     <article className="court-card">
-      <Link to={'/courts/' + court.id} className="court-media" aria-label={'Xem ' + court.name}>
-        {court.coverImageUrl ? (
-          <img src={assetUrl(court.coverImageUrl)} alt={court.name} loading="lazy" />
+      <Link to={detailPath} className="court-media" aria-label={'Xem ' + court.name}>
+        {cover && cover !== failedCover ? (
+          <img src={cover} alt={court.name} loading="lazy" onError={() => setFailedCover(cover)} />
         ) : (
           <div className="court-art" aria-hidden="true">
             <div className="court-lines">
@@ -20,19 +24,22 @@ export function CourtCard({ court }: { court: Court }) {
       </Link>
       <div className="court-card-body">
         <h2>
-          <Link to={'/courts/' + court.id}>{court.name}</Link>
+          <Link to={detailPath}>{court.name}</Link>
         </h2>
         <p className="location">
-          <MapPin size={15} aria-hidden="true" />
-          {court.city}
+          <MapPin size={16} aria-hidden="true" />
+          <span>{[court.address, court.ward, court.city].filter(Boolean).join(', ')}</span>
         </p>
-        <p className="court-address">{court.address}</p>
+        {court.amenities.length > 0 && (
+          <ul className="court-perks" aria-label="Tiện ích">
+            {court.amenities.slice(0, 2).map((item, index) => (
+              <li key={index}>{item}</li>
+            ))}
+          </ul>
+        )}
         <div className="court-card-footer">
-          <span>
-            {court.amenities.length ? court.amenities.slice(0, 2).join(' · ') : court.sportName}
-          </span>
-          <Link to={'/courts/' + court.id} aria-label={'Chi tiết ' + court.name}>
-            <ArrowUpRight size={20} aria-hidden="true" />
+          <Link to={detailPath} aria-label={'Chi tiết ' + court.name}>
+            Xem sân và lịch <ArrowRight size={16} aria-hidden="true" />
           </Link>
         </div>
       </div>

@@ -18,3 +18,12 @@ export function useCourt(id: string) {
     enabled: Boolean(id),
   })
 }
+
+export function useCourtSchedule(id: string, date: string) {
+  return useQuery({
+    queryKey: ['court-schedule', id, date],
+    queryFn: ({ signal }) => courtsApi.schedule(id, date, signal),
+    enabled: Boolean(id && date),
+    staleTime: 0,
+  })
+}
