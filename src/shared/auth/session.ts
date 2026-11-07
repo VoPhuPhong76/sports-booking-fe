@@ -4,6 +4,7 @@ const STORAGE_KEY = 'sports-booking.refresh-token'
 const listeners = new Set<() => void>()
 let accessToken: string | null = null
 let revision = 0
+let generation = 0
 
 function readStoredRefresh(): string | null {
   try {
@@ -40,11 +41,22 @@ export const session = {
   getAccessToken: () => accessToken,
   getRefreshToken: () => refreshToken,
   getRevision: () => revision,
+  getGeneration: () => generation,
   subscribe(listener: () => void) {
     listeners.add(listener)
     return () => {
       listeners.delete(listener)
     }
+  },
+  begin(tokens: TokenResponse, expectedRevision: number): boolean {
+    if (expectedRevision !== revision) return false
+    generation++
+    return session.apply(tokens, expectedRevision)
+  },
+  updateUser(user: TokenResponse['user'], expectedGeneration: number) {
+    if (expectedGeneration !== generation || snapshot.user?.id !== user.id) return
+    snapshot = { ...snapshot, user }
+    emit()
   },
   apply(tokens: TokenResponse, expectedRevision?: number): boolean {
     if (expectedRevision !== undefined && expectedRevision !== revision) return false
@@ -62,6 +74,7 @@ export const session = {
     refreshToken = null
     persistRefresh(null)
     revision++
+    generation++
     snapshot = { status: 'anonymous', user: null }
     emit()
   },

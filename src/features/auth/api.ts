@@ -12,7 +12,7 @@ export async function login(values: LoginValues) {
     refresh: false,
   })
   const tokens = tokenResponseSchema.parse(data)
-  if (!session.apply(tokens, revision)) throw new Error('Session changed during login.')
+  if (!session.begin(tokens, revision)) throw new Error('Session changed during login.')
   return tokens.user
 }
 

@@ -90,6 +90,7 @@ export function Component() {
         </span>
         <h2 id="login-heading">Chào mừng trở lại</h2>
         <p className="muted">Đăng nhập bằng tài khoản đã xác minh email.</p>
+        {typeof location.state?.notice === 'string' && <p role="status">{location.state.notice}</p>}
         <form onSubmit={handleSubmit(submit)} noValidate>
           <FormField
             id="email"
@@ -117,6 +118,11 @@ export function Component() {
             {isSubmitting ? 'Đang đăng nhập…' : 'Đăng nhập'}
           </Button>
         </form>
+        <nav className="identity-links" aria-label="Hỗ trợ đăng nhập">
+          <Link to="/register">Tạo tài khoản mới</Link>
+          <Link to="/forgot-password">Quên mật khẩu?</Link>
+          <Link to="/resend-verification">Gửi lại email kích hoạt</Link>
+        </nav>
       </section>
     </div>
   )

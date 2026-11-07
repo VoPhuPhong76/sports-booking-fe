@@ -7,6 +7,7 @@ import { useAuth } from '@/shared/auth/use-auth'
 import { env } from '@/shared/config/env'
 import { initials } from '@/shared/utils/format'
 import { Button } from './button'
+import { canAdmin } from '@/features/identity/access'
 
 const currentYear = new Date().getFullYear()
 
@@ -60,6 +61,11 @@ export function AppLayout() {
               </NavLink>
             )}
           </nav>
+          {canAdmin(auth.user) && (
+            <NavLink className="nav-link" to="/admin">
+              Quản trị
+            </NavLink>
+          )}
           <div className="header-actions">
             {auth.user ? (
               <>

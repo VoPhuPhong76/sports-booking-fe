@@ -1,7 +1,13 @@
 # Sân Việt · Sports Booking Frontend
 
-Base ReactJS cho đồ án quản lý đặt sân thể thao.
+Frontend ReactJS cho đồ án quản lý đặt sân thể thao, gồm Identity, quản trị tài khoản và nền tảng tìm sân, quản lý ảnh.
 Frontend độc lập, kết nối REST API Spring Boot của repository `sports-booking-be`.
+
+## Identity và quản trị
+
+Đã tích hợp đầy đủ 26 endpoint Identity, gồm đăng ký/xác minh email, khôi phục và đổi mật khẩu qua OTP, quản lý phiên, cập nhật hồ sơ, quản trị người dùng, vai trò và quyền. Xem [tài liệu Identity](docs/identity-integration.md) để đối chiếu endpoint, quyền truy cập và cấu hình email.
+
+Khu vực quản trị nằm tại `/admin` và xuất hiện trong menu khi tài khoản có quyền quản trị tương ứng. Backend cần bản mới có migration V18 và trường `version`. Đặt `APP_FRONTEND_BASE_URL` của backend đúng địa chỉ frontend để liên kết kích hoạt email hoạt động.
 
 ## Chạy nhanh
 
@@ -25,7 +31,7 @@ Giữ terminal dev server mở. Code đổi sẽ tự cập nhật, không cần
 ## Stack và lựa chọn
 
 - React 19 + TypeScript strict + Vite: SPA phù hợp backend Spring Boot riêng.
-- React Router: routing theo module, lazy load trang, 403/404 và bảo vệ route theo role.
+- React Router: routing theo module, lazy load trang, 403/404 và bảo vệ route theo role/permission.
 - TanStack Query: tải dữ liệu, loading/error, cache, cancellation.
 - Fetch API dùng chung: ApiResponse/PageResponse/ErrorResponse đúng contract backend.
 - React Hook Form + Zod: validate form và response đăng nhập.

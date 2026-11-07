@@ -3,6 +3,7 @@ import { AppLayout } from '@/shared/components/app-layout'
 import { ProtectedRoute } from '@/features/auth/components/protected-route'
 import { RouteError } from './route-error'
 import { LoadingState } from '@/shared/components/page-state'
+import { adminPermissions } from '@/features/identity/access'
 
 export const router = createBrowserRouter([
   {
@@ -15,8 +16,90 @@ export const router = createBrowserRouter([
       { path: 'courts/:id', lazy: () => import('@/features/courts/pages/court-detail-page') },
       { path: 'login', lazy: () => import('@/features/auth/pages/login-page') },
       {
+        path: 'register',
+        lazy: async () => ({
+          Component: (await import('@/features/identity/pages/public-pages')).RegisterPage,
+        }),
+      },
+      {
+        path: 'verify-email',
+        lazy: async () => ({
+          Component: (await import('@/features/identity/pages/public-pages')).VerifyEmailPage,
+        }),
+      },
+      {
+        path: 'resend-verification',
+        lazy: async () => ({
+          Component: (await import('@/features/identity/pages/public-pages'))
+            .ResendVerificationPage,
+        }),
+      },
+      {
+        path: 'forgot-password',
+        lazy: async () => ({
+          Component: (await import('@/features/identity/pages/public-pages')).ForgotPasswordPage,
+        }),
+      },
+      {
+        path: 'reset-password',
+        lazy: async () => ({
+          Component: (await import('@/features/identity/pages/public-pages')).ResetPasswordPage,
+        }),
+      },
+      {
         Component: ProtectedRoute,
-        children: [{ path: 'account', lazy: () => import('@/features/auth/pages/account-page') }],
+        children: [
+          { path: 'account', lazy: () => import('@/features/auth/pages/account-page') },
+          {
+            path: 'account/security',
+            lazy: () => import('@/features/identity/pages/security-page'),
+          },
+        ],
+      },
+      {
+        element: <ProtectedRoute anyPermissions={adminPermissions} />,
+        children: [
+          {
+            path: 'admin',
+            lazy: () => import('@/features/identity/components/admin-layout'),
+            children: [
+              { index: true, lazy: () => import('@/features/identity/pages/admin-home-page') },
+              {
+                element: <ProtectedRoute permissions={['USER_READ']} />,
+                children: [
+                  { path: 'users', lazy: () => import('@/features/identity/pages/users-page') },
+                  {
+                    path: 'users/:id',
+                    lazy: () => import('@/features/identity/pages/user-detail-page'),
+                  },
+                ],
+              },
+              {
+                element: <ProtectedRoute permissions={['USER_CREATE']} />,
+                children: [
+                  {
+                    path: 'users/new',
+                    lazy: () => import('@/features/identity/pages/create-user-page'),
+                  },
+                ],
+              },
+              {
+                element: <ProtectedRoute permissions={['ROLE_READ']} />,
+                children: [
+                  { path: 'roles', lazy: () => import('@/features/identity/pages/roles-page') },
+                  {
+                    path: 'roles/:code',
+                    lazy: () => import('@/features/identity/pages/role-detail-page'),
+                  },
+                  {
+                    path: 'permissions',
+                    lazy: () => import('@/features/identity/pages/permissions-page'),
+                  },
+                ],
+              },
+            ],
+          },
+        ],
       },
       {
         element: <ProtectedRoute roles={['PROVIDER']} />,
