@@ -391,6 +391,7 @@ test('leaving the result page stops its polling loop', async ({ page }) => {
   await expect(paymentStatus(page)).toHaveText('Chờ thanh toán')
   await page.getByRole('link', { name: 'Xem chi tiết đặt sân', exact: true }).click()
   await expect(page).toHaveURL(`/bookings/${bookingId}`)
+  await expect(page.getByRole('heading', { name: 'Chi tiết đặt sân', exact: true })).toBeVisible()
   const reads = calls.payments
   await page.clock.fastForward(15000)
   expect(calls.payments).toBe(reads)
