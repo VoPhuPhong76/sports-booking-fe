@@ -233,7 +233,7 @@ function RoleEditor({
               disabled={blocked || applying}
               submitLabel="Xác nhận cập nhật quyền"
               onSubmit={async (v) => {
-                const generation = session.getGeneration()
+                const sessionId = session.getSessionId()
                 setApplying(true)
                 try {
                   if (Date.now() >= pending.expiresAt)
@@ -248,7 +248,11 @@ function RoleEditor({
                     pending.codes,
                     v.otp,
                   )
-                  if (user?.roles.includes(role.code) && session.getGeneration() === generation) {
+                  session.sync()
+                  if (session.getSessionId() !== sessionId) {
+                    throw new ApiError(401, 'SESSION_CHANGED', 'Phiên đăng nhập đã thay đổi.')
+                  }
+                  if (user?.roles.includes(role.code)) {
                     session.clear()
                     client.clear()
                     navigate('/login', {

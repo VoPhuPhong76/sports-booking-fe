@@ -1,5 +1,7 @@
+import { parseResponse } from '@/shared/api/schema'
+import { sportsSchema, courtSchema, courtPageSchema, scheduleSchema } from './schemas'
 import { apiRequest } from '@/shared/api/client'
-import type { Court, CourtFilters, CourtPage, Sport } from './types'
+import type { Court, CourtFilters, CourtPage, CourtSchedule, Sport } from './types'
 
 function queryString(filters: CourtFilters) {
   const params = new URLSearchParams()
@@ -10,11 +12,25 @@ function queryString(filters: CourtFilters) {
 }
 
 export const courtsApi = {
-  sports: (signal?: AbortSignal) => apiRequest<Sport[]>('/sports', { auth: false, signal }),
+  sports: (signal?: AbortSignal) =>
+    apiRequest<Sport[]>('/sports', { auth: false, signal }).then((data) =>
+      parseResponse(sportsSchema, data),
+    ),
   list: (filters: CourtFilters, signal?: AbortSignal) =>
-    apiRequest<CourtPage>('/courts?' + queryString(filters), { auth: false, signal }),
+    apiRequest<CourtPage>('/courts?' + queryString(filters), { auth: false, signal }).then((data) =>
+      parseResponse(courtPageSchema, data),
+    ),
   detail: (id: string, signal?: AbortSignal) =>
-    apiRequest<Court>('/courts/' + encodeURIComponent(id), { auth: false, signal }),
+    apiRequest<Court>('/courts/' + encodeURIComponent(id), { auth: false, signal }).then((data) =>
+      parseResponse(courtSchema, data),
+    ),
+  schedule: (id: string, date: string, signal?: AbortSignal) =>
+    apiRequest<CourtSchedule>(
+      '/courts/' + encodeURIComponent(id) + '/schedule?' + new URLSearchParams({ date }),
+      { auth: false, signal },
+    ).then((data) => parseResponse(scheduleSchema, data)),
   owned: (page: number, signal?: AbortSignal) =>
-    apiRequest<CourtPage>('/provider/courts?page=' + page + '&size=20', { signal }),
+    apiRequest<CourtPage>('/provider/courts?page=' + page + '&size=20', { signal }).then((data) =>
+      parseResponse(courtPageSchema, data),
+    ),
 }

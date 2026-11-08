@@ -62,7 +62,7 @@ Profile edits, role replacement and user lifecycle actions send the returned `ve
 
 Permission-change requests retain a snapshot of codes and version in memory. The selection is frozen while pending; confirmation sends that same snapshot with the OTP. Expiry follows the server's `expiresInSeconds`. Expiry or a version conflict requires a fresh request. These forms do not persist passwords, OTPs or activation tokens.
 
-Successful password changes and logout-all clear the local session and cache. Updating your own role's permissions returns to login because the backend revokes those sessions. Generation checks prevent late profile or logout-all responses from replacing a newer login. Authenticated auth commands can refresh access tokens; public auth requests cannot trigger refresh or clear an unrelated session on failure.
+Successful password changes and logout-all clear the local session and cache. Updating your own role's permissions returns to login because the backend revokes those sessions. Session ID checks prevent late profile or logout-all responses from replacing a newer login, including sign-in from another tab. Authenticated auth commands can refresh access tokens; public auth requests cannot trigger refresh or clear an unrelated session on failure.
 
 ## Backend configuration
 

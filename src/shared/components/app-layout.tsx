@@ -1,15 +1,26 @@
 import { useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
-import { LogOut } from 'lucide-react'
+import {
+  ArrowUpRight,
+  CalendarDays,
+  Compass,
+  CreditCard,
+  House,
+  LayoutGrid,
+  LogOut,
+  MapPin,
+  LoaderCircle,
+} from 'lucide-react'
+import { restoreSession } from '@/shared/api/client'
 import { logout } from '@/features/auth/api'
 import { useAuth } from '@/shared/auth/use-auth'
 import { env } from '@/shared/config/env'
 import { initials } from '@/shared/utils/format'
 import { Button } from './button'
 import { canAdmin } from '@/features/identity/access'
-
-const currentYear = new Date().getFullYear()
+import { SiteFooter } from './site-footer'
+import { NavigationEffects } from './navigation-effects'
 
 export function AppLayout() {
   const auth = useAuth()
@@ -36,7 +47,7 @@ export function AppLayout() {
       <a className="skip-link" href="#main-content">
         Đến nội dung chính
       </a>
-      <header className="site-header">
+      <header className="site-header" id="dau-trang" tabIndex={-1}>
         <div className="container header-inner">
           <Link className="brand" to="/" aria-label={env.appName + ' — Trang chủ'}>
             <img src="/favicon.svg" alt="" width="38" height="38" />
@@ -47,25 +58,59 @@ export function AppLayout() {
           </Link>
           <nav aria-label="Điều hướng chính" className="main-nav">
             <NavLink
+              end
+              className={({ isActive }) => 'nav-link' + (isActive ? ' active' : '')}
+              to="/"
+            >
+              <House size={16} aria-hidden="true" /> Trang chủ
+            </NavLink>
+            <NavLink
               className={({ isActive }) => 'nav-link' + (isActive ? ' active' : '')}
               to="/courts"
             >
-              Khám phá sân
+              <Compass size={16} aria-hidden="true" /> Khám phá sân
             </NavLink>
+            {auth.user?.roles.includes('CUSTOMER') && (
+              <NavLink
+                className={({ isActive }) => 'nav-link' + (isActive ? ' active' : '')}
+                to="/bookings"
+              >
+                <CalendarDays size={16} aria-hidden="true" /> Lịch đặt của tôi
+              </NavLink>
+            )}
             {auth.user?.roles.includes('PROVIDER') && (
               <NavLink
                 className={({ isActive }) => 'nav-link' + (isActive ? ' active' : '')}
                 to="/provider"
               >
-                Sân của tôi
+                <MapPin size={16} aria-hidden="true" /> Sân của tôi
+              </NavLink>
+            )}
+            {auth.user?.roles.includes('CUSTOMER') && (
+              <NavLink
+                className={({ isActive }) => 'nav-link' + (isActive ? ' active' : '')}
+                to="/payments"
+              >
+                <CreditCard size={16} aria-hidden="true" /> Thanh toán của tôi
+              </NavLink>
+            )}
+            {auth.user?.roles.some((role) => role === 'PROVIDER' || role === 'ADMIN') && (
+              <NavLink
+                className={({ isActive }) => 'nav-link' + (isActive ? ' active' : '')}
+                to="/management"
+              >
+                <LayoutGrid size={16} aria-hidden="true" /> Quản lý đặt sân
+              </NavLink>
+            )}
+            {canAdmin(auth.user) && (
+              <NavLink
+                className={({ isActive }) => 'nav-link' + (isActive ? ' active' : '')}
+                to="/admin"
+              >
+                <LayoutGrid size={16} aria-hidden="true" /> Quản trị
               </NavLink>
             )}
           </nav>
-          {canAdmin(auth.user) && (
-            <NavLink className="nav-link" to="/admin">
-              Quản trị
-            </NavLink>
-          )}
           <div className="header-actions">
             {auth.user ? (
               <>
@@ -85,25 +130,28 @@ export function AppLayout() {
                   <LogOut size={18} aria-hidden="true" />
                 </Button>
               </>
+            ) : auth.status === 'restoring' ? (
+              <span className="text-link" role="status">
+                <LoaderCircle className="spin" size={16} aria-hidden="true" />
+                Đang khôi phục phiên…
+              </span>
+            ) : auth.status === 'restore-unavailable' ? (
+              <Button variant="secondary" onClick={() => void restoreSession()}>
+                Thử lại phiên đăng nhập
+              </Button>
             ) : (
               <Link to="/login" className="button button-primary">
-                Đăng nhập
+                Đăng nhập <ArrowUpRight size={16} aria-hidden="true" />
               </Link>
             )}
           </div>
         </div>
       </header>
-      <main id="main-content">
+      <main id="main-content" tabIndex={-1}>
         <Outlet />
       </main>
-      <footer className="site-footer">
-        <div className="container footer-inner">
-          <span>{env.appName} · Cùng nhau vào trận</span>
-          <span>
-            © {currentYear} {env.appName}
-          </span>
-        </div>
-      </footer>
+      <SiteFooter user={auth.user} status={auth.status} />
+      <NavigationEffects />
     </>
   )
 }

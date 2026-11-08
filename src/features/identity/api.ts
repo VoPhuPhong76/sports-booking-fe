@@ -21,10 +21,12 @@ export const resendVerification = (email: string) =>
   publicPost('/auth/resend-verification', { email })
 export const forgotPassword = (email: string) => publicPost('/auth/forgot-password', { email })
 export async function resetPassword(values: { email: string; otp: string; newPassword: string }) {
-  const generation = session.getGeneration()
+  session.sync()
+  const sessionId = session.getSessionId()
   await publicPost('/auth/reset-password', values)
+  session.sync()
   if (
-    session.getGeneration() === generation &&
+    session.getSessionId() === sessionId &&
     session.getSnapshot().user?.email.toLowerCase() === values.email.toLowerCase()
   )
     session.clear()
@@ -35,9 +37,11 @@ export const requestPasswordOtp = (currentPassword: string) =>
     json: { currentPassword },
   })
 async function revokeOwnSessions(path: string, json?: unknown) {
-  const generation = session.getGeneration()
+  session.sync()
+  const sessionId = session.getSessionId()
   await apiRequest<void>(path, { method: 'POST', json })
-  if (session.getGeneration() !== generation)
+  session.sync()
+  if (session.getSessionId() !== sessionId)
     throw new ApiError(
       409,
       'SESSION_CHANGED',
@@ -49,11 +53,11 @@ export const changePassword = (values: { otp: string; newPassword: string }) =>
   revokeOwnSessions('/auth/change-password', values)
 export const logoutAll = () => revokeOwnSessions('/auth/logout-all')
 export async function updateMe(values: { version: number; fullName: string; phone: string }) {
-  const generation = session.getGeneration()
+  const sessionId = session.getSessionId()
   const user = editableUserSchema.parse(
     await apiRequest('/users/me', { method: 'PATCH', json: values }),
   )
-  session.updateUser(user, generation)
+  session.updateUser(user, sessionId)
   return user
 }
 const segment = encodeURIComponent

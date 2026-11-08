@@ -29,11 +29,11 @@ export function Component() {
   async function save(operation: () => Promise<EditableUser>) {
     if (conflict) throw new Error('Reload required')
     setNotice('')
-    const generation = session.getGeneration()
+    const sessionId = session.getSessionId()
     try {
       const saved = await operation()
       client.setQueryData(key, saved)
-      session.updateUser(saved, generation)
+      session.updateUser(saved, sessionId)
       await client.invalidateQueries({ queryKey: ['identity', user?.id, 'users'] })
       setNotice('Đã lưu thay đổi tài khoản.')
     } catch (error) {

@@ -101,7 +101,7 @@ describe('Sensitive session operations', () => {
     await expect(logoutAll()).rejects.toThrow()
     expect(session.getAccessToken()).toBe('old')
   })
-  it('does not clear a newer login when an earlier logout-all finishes', async () => {
+  it('does not clear a newer login from another tab when an earlier logout-all finishes', async () => {
     session.apply(tokens)
     let release!: (response: Response) => void
     vi.stubGlobal(
@@ -114,7 +114,10 @@ describe('Sensitive session operations', () => {
       ),
     )
     const pending = logoutAll().catch((error: unknown) => error)
-    session.begin({ ...tokens, accessToken: 'new-login' }, session.getRevision())
+    localStorage.setItem(
+      'sports-booking.auth-session',
+      JSON.stringify({ ...tokens, accessToken: 'new-login', sessionId: 'other-tab-session' }),
+    )
     release(new Response(null, { status: 204 }))
     expect(await pending).toMatchObject({ code: 'SESSION_CHANGED' })
     expect(session.getAccessToken()).toBe('new-login')
@@ -132,9 +135,10 @@ describe('Sensitive session operations', () => {
       ),
     )
     const pending = updateMe({ fullName: 'Updated', phone: '', version: 4 })
-    session.begin(
+    session.apply(
       { ...tokens, user: { ...tokens.user, fullName: 'New login' } },
       session.getRevision(),
+      true,
     )
     release(envelope({ ...tokens.user, fullName: 'Updated', version: 5 }))
     await pending

@@ -1,15 +1,16 @@
 import { useState } from 'react'
-import { Navigate, useLocation, useNavigate } from 'react-router'
+import { useNavigationIntent } from '@/shared/hooks/use-navigation-intent'
+import { Navigate, useLocation, useNavigate, useNavigation } from 'react-router'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, KeyRound, Mail, ShieldCheck } from 'lucide-react'
 import { Link } from 'react-router'
 import { useAuth } from '@/shared/auth/use-auth'
 import { ApiError, errorMessage } from '@/shared/api/errors'
 import { Button } from '@/shared/components/button'
 import { FormField } from '@/shared/components/form-field'
-import { LoadingState } from '@/shared/components/page-state'
+import { SessionRestoreState } from '../components/session-restore-state'
 import { login } from '../api'
 import { loginSchema, type LoginValues } from '../schemas'
 
@@ -32,6 +33,8 @@ export function Component() {
   const auth = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
+  const navigation = useNavigation()
+  const captureNavigation = useNavigationIntent()
   const queryClient = useQueryClient()
   const [serverError, setServerError] = useState('')
   const {
@@ -46,12 +49,15 @@ export function Component() {
   const returnPath = safeReturnPath(location.state)
 
   async function submit(values: LoginValues) {
+    const stillHere = captureNavigation()
     setServerError('')
     try {
       await login(values)
+      if (!stillHere()) return
       queryClient.clear()
       navigate(returnPath, { replace: true })
     } catch (error) {
+      if (!stillHere()) return
       setServerError(errorMessage(error))
       if (error instanceof ApiError) {
         Object.entries(error.fieldErrors || {}).forEach(([name, message]) => {
@@ -61,8 +67,9 @@ export function Component() {
     }
   }
 
-  if (auth.status === 'restoring') return <LoadingState label="Đang khôi phục phiên đăng nhập…" />
-  if (auth.user) return <Navigate to={returnPath} replace />
+  if (auth.status === 'restoring' || auth.status === 'restore-unavailable')
+    return <SessionRestoreState unavailable={auth.status === 'restore-unavailable'} />
+  if (auth.user) return navigation.state === 'idle' ? <Navigate to={returnPath} replace /> : null
 
   return (
     <div className="container auth-page">
@@ -93,6 +100,7 @@ export function Component() {
         {typeof location.state?.notice === 'string' && <p role="status">{location.state.notice}</p>}
         <form onSubmit={handleSubmit(submit)} noValidate>
           <FormField
+            icon={Mail}
             id="email"
             label="Email"
             type="email"
@@ -102,6 +110,7 @@ export function Component() {
             error={errors.email?.message}
           />
           <FormField
+            icon={KeyRound}
             id="password"
             label="Mật khẩu"
             type="password"

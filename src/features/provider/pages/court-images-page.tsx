@@ -1,4 +1,6 @@
 import { useEffect, useRef } from 'react'
+import { withCurrentUser } from '@/shared/auth/require-user'
+import { session } from '@/shared/auth/session'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router'
 import { courtImagesApi } from '@/features/courts/image-api'
@@ -12,7 +14,8 @@ function Preview({ courtId, image }: { courtId: string; image: CourtImage }) {
   const auth = useAuth()
   const query = useQuery({
     queryKey: ['owned-image', auth.user?.id, courtId, image.id],
-    queryFn: ({ signal }) => courtImagesApi.content(courtId, image.id, signal),
+    queryFn: ({ signal }) =>
+      withCurrentUser(auth.user?.id, () => courtImagesApi.content(courtId, image.id, signal)),
     staleTime: 30_000,
   })
   const imageRef = useRef<HTMLImageElement>(null)
@@ -38,24 +41,33 @@ function Preview({ courtId, image }: { courtId: string; image: CourtImage }) {
 export function Component() {
   const { id = '' } = useParams()
   const auth = useAuth()
+  return <CourtImages key={session.getSessionId() + ':' + auth.user?.id + ':' + id} />
+}
+
+function CourtImages() {
+  const { id = '' } = useParams()
+  const auth = useAuth()
   const client = useQueryClient()
   const key = ['owned-images', auth.user?.id, id]
   const query = useQuery({
     queryKey: key,
-    queryFn: ({ signal }) => courtImagesApi.list(id, signal),
+    queryFn: ({ signal }) => withCurrentUser(auth.user?.id, () => courtImagesApi.list(id, signal)),
   })
   async function refresh() {
     await Promise.all([
       client.invalidateQueries({ queryKey: key }),
       client.invalidateQueries({ queryKey: ['provider-courts'] }),
       client.invalidateQueries({ queryKey: ['courts'] }),
+      client.invalidateQueries({ queryKey: ['court', id] }),
     ])
   }
   const change = useMutation({
     mutationFn: ({ imageId, action }: { imageId: string; action: 'cover' | 'delete' }) =>
-      action === 'cover'
-        ? courtImagesApi.cover(id, imageId).then(() => undefined)
-        : courtImagesApi.remove(id, imageId),
+      withCurrentUser(auth.user?.id, () =>
+        action === 'cover'
+          ? courtImagesApi.cover(id, imageId).then(() => undefined)
+          : courtImagesApi.remove(id, imageId),
+      ),
     onSuccess: refresh,
   })
   return (
@@ -75,7 +87,7 @@ export function Component() {
             scope={{ purpose: 'COURT_IMAGE', resourceId: id }}
             disabled={query.data.length >= 10 || change.isPending}
             onUploaded={async (image) => {
-              await courtImagesApi.attach(id, image.uploadId)
+              await withCurrentUser(auth.user?.id, () => courtImagesApi.attach(id, image.uploadId))
               await refresh()
             }}
           />

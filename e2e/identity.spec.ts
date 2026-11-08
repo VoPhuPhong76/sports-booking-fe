@@ -140,7 +140,9 @@ test('change-password uses current password then OTP and signs out', async ({ pa
   await page.getByRole('button', { name: 'Xác nhận đổi mật khẩu', exact: true }).click()
   await expect(page).toHaveURL(/login/)
   expect(
-    await page.evaluate(() => sessionStorage.getItem('sports-booking.refresh-token')),
+    await page.evaluate(() =>
+      JSON.parse(localStorage.getItem('sports-booking.auth-session') ?? 'null'),
+    ),
   ).toBeNull()
   expect(state.calls.find((c) => c.path === '/auth/change-password/request-otp')?.body).toEqual({
     currentPassword: 'Password123',
@@ -331,7 +333,9 @@ test('ADMIN retains required permissions and changing own role signs out', async
   await page.getByRole('button', { name: 'Xác nhận cập nhật quyền', exact: true }).click()
   await expect(page).toHaveURL(/login/)
   expect(
-    await page.evaluate(() => sessionStorage.getItem('sports-booking.refresh-token')),
+    await page.evaluate(() =>
+      JSON.parse(localStorage.getItem('sports-booking.auth-session') ?? 'null'),
+    ),
   ).toBeNull()
 })
 test('permissions filter is sent to backend and admin mobile layout fits', async ({ page }) => {

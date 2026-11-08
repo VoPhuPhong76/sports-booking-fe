@@ -1,10 +1,12 @@
 import { env } from '@/shared/config/env'
 import { session } from '@/shared/auth/session'
 import { tokenResponseSchema } from '@/shared/auth/types'
+import { refreshOperation } from '@/shared/auth/refresh-operation'
 import { ApiError } from './errors'
 import type { ApiResponse } from './types'
 
 interface RequestOptions {
+  expectedUserId?: string
   method?: string
   json?: unknown
   body?: BodyInit
@@ -54,14 +56,27 @@ function responseError(response: Response, body: unknown): ApiError {
 async function refreshSession(): Promise<void> {
   if (refreshPromise) return refreshPromise
   const refreshToken = session.getRefreshToken()
-  const revision = session.getRevision()
+  const userId = session.getSnapshot().user?.id
   if (!refreshToken) throw new ApiError(401, 'AUTHENTICATION_REQUIRED', 'Vui lòng đăng nhập.')
 
-  refreshPromise = (async () => {
+  const refresh = async () => {
+    session.sync()
+    if (session.getRefreshToken() !== refreshToken) {
+      if (session.getAccessToken() && (!userId || session.getSnapshot().user?.id === userId)) return
+      throw new ApiError(401, 'SESSION_CHANGED', 'Phiên đăng nhập đã thay đổi.')
+    }
+    const operation = await refreshOperation(session.getRefreshFingerprint())
+    session.sync()
+    if (session.getRefreshToken() !== refreshToken) {
+      if (session.getAccessToken() && (!userId || session.getSnapshot().user?.id === userId)) return
+      throw new ApiError(401, 'SESSION_CHANGED', 'Phiên đăng nhập đã thay đổi.')
+    }
+    const revision = session.getRevision()
     try {
       const data = await apiRequest<unknown>('/auth/refresh', {
         method: 'POST',
         json: { refreshToken },
+        headers: { 'Idempotency-Key': operation, 'X-Auth-Transport': 'cookie' },
         auth: false,
         refresh: false,
       })
@@ -70,21 +85,45 @@ async function refreshSession(): Promise<void> {
         throw new ApiError(401, 'SESSION_CHANGED', 'Phiên đăng nhập đã thay đổi.')
       }
     } catch (error) {
-      session.clear(revision)
+      if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+        session.clear(revision)
+      }
       throw error
     }
-  })().finally(() => {
+  }
+  // Serialize rotating refresh tokens across every tab on this origin.
+  // Fail without clearing credentials if the browser cannot coordinate tabs.
+  refreshPromise = runAuthOperation(refresh).finally(() => {
     refreshPromise = null
   })
   return refreshPromise
 }
 
+export function runAuthOperation<T>(operation: () => Promise<T>): Promise<T> {
+  if (!navigator.locks)
+    return Promise.reject(
+      new ApiError(
+        503,
+        'AUTH_LOCK_UNAVAILABLE',
+        'Trình duyệt cần hỗ trợ Web Locks và HTTPS (hoặc localhost) để giữ phiên an toàn.',
+      ),
+    )
+  return navigator.locks.request(
+    'sports-booking.auth-refresh',
+    { signal: AbortSignal.timeout(30_000) },
+    operation,
+  )
+}
+
 export async function restoreSession(): Promise<void> {
-  if (session.getSnapshot().status !== 'restoring') return
+  const status = session.getSnapshot().status
+  if (status !== 'restoring' && status !== 'restore-unavailable') return
   if (!restorePromise) {
+    const revision = session.getRevision()
+    session.setRestoreStatus('restoring', revision)
     restorePromise = refreshSession()
-      .catch(() => {
-        // The refresh attempt clears an invalid session; the login page remains usable.
+      .catch((error) => {
+        session.setRestoreStatus('restore-unavailable', revision, error)
       })
       .finally(() => {
         restorePromise = null
@@ -94,7 +133,17 @@ export async function restoreSession(): Promise<void> {
 }
 
 async function performRequest(path: string, options: RequestOptions): Promise<Response> {
+  const expectedSessionId = session.getSessionId()
+  const expectedUserId = options.expectedUserId ?? session.getSnapshot().user?.id
+  session.sync()
   const authenticated = options.auth !== false
+  if (
+    authenticated &&
+    (session.getSnapshot().user?.id !== expectedUserId ||
+      session.getSessionId() !== expectedSessionId)
+  ) {
+    throw new ApiError(401, 'SESSION_CHANGED', 'Phiên đăng nhập đã thay đổi.')
+  }
   const tokenUsed = authenticated ? session.getAccessToken() : null
   const userUsed = session.getSnapshot().user?.id
   const headers = new Headers(options.headers)
@@ -109,6 +158,7 @@ async function performRequest(path: string, options: RequestOptions): Promise<Re
     signal: options.signal,
   }
   let response = await fetch(requestUrl(path), init)
+  session.sync()
 
   if (
     response.status === 401 &&
@@ -117,12 +167,20 @@ async function performRequest(path: string, options: RequestOptions): Promise<Re
     session.getRefreshToken()
   ) {
     options.signal?.throwIfAborted()
-    if (session.getSnapshot().user?.id !== userUsed) {
+    if (
+      session.getSnapshot().user?.id !== userUsed ||
+      session.getSessionId() !== expectedSessionId
+    ) {
       throw new ApiError(401, 'SESSION_CHANGED', 'Phiên đăng nhập đã thay đổi.')
     }
     if (session.getAccessToken() === tokenUsed) await refreshSession()
+    session.sync()
     options.signal?.throwIfAborted()
-    if (session.getSnapshot().user?.id !== userUsed || !session.getAccessToken()) {
+    if (
+      session.getSnapshot().user?.id !== userUsed ||
+      !session.getAccessToken() ||
+      session.getSessionId() !== expectedSessionId
+    ) {
       throw new ApiError(401, 'SESSION_CHANGED', 'Phiên đăng nhập đã thay đổi.')
     }
     headers.set('Authorization', 'Bearer ' + session.getAccessToken())
@@ -141,6 +199,7 @@ async function performRequest(path: string, options: RequestOptions): Promise<Re
 }
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  options = boundedOptions(options)
   const response = await performRequest(path, options)
   const body = await readBody(response)
   if (!response.ok) throw responseError(response, body)
@@ -152,7 +211,16 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 }
 
 export async function apiBlob(path: string, options: RequestOptions = {}): Promise<Blob> {
+  options = boundedOptions(options)
   const response = await performRequest(path, options)
   if (!response.ok) throw responseError(response, await readBody(response))
   return response.blob()
+}
+
+function boundedOptions(options: RequestOptions): RequestOptions {
+  const timeout = AbortSignal.timeout(20_000)
+  return {
+    ...options,
+    signal: options.signal ? AbortSignal.any([options.signal, timeout]) : timeout,
+  }
 }

@@ -1,31 +1,39 @@
-import { apiRequest } from '@/shared/api/client'
+import { apiRequest, runAuthOperation } from '@/shared/api/client'
 import { session } from '@/shared/auth/session'
 import { tokenResponseSchema, userSchema } from '@/shared/auth/types'
 import type { LoginValues } from './schemas'
 
 export async function login(values: LoginValues) {
+  session.sync()
   const revision = session.getRevision()
-  const data = await apiRequest<unknown>('/auth/login', {
-    method: 'POST',
-    json: values,
-    auth: false,
-    refresh: false,
+  return runAuthOperation(async () => {
+    session.sync()
+    if (revision !== session.getRevision()) throw new Error('Session changed during login.')
+    const data = await apiRequest<unknown>('/auth/login', {
+      method: 'POST',
+      json: values,
+      auth: false,
+      refresh: false,
+      headers: { 'X-Auth-Transport': 'cookie' },
+    })
+    const tokens = tokenResponseSchema.parse(data)
+    if (!session.apply(tokens, revision, true)) throw new Error('Session changed during login.')
+    return tokens.user
   })
-  const tokens = tokenResponseSchema.parse(data)
-  if (!session.begin(tokens, revision)) throw new Error('Session changed during login.')
-  return tokens.user
 }
 
 export async function logout() {
   const accessToken = session.getAccessToken()
   session.clear()
   if (accessToken) {
-    await apiRequest<void>('/auth/logout', {
-      method: 'POST',
-      auth: false,
-      refresh: false,
-      headers: { Authorization: 'Bearer ' + accessToken },
-    })
+    await runAuthOperation(() =>
+      apiRequest<void>('/auth/logout', {
+        method: 'POST',
+        auth: false,
+        refresh: false,
+        headers: { Authorization: 'Bearer ' + accessToken },
+      }),
+    )
   }
 }
 

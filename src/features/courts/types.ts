@@ -36,3 +36,18 @@ export interface CourtFilters {
   size?: number
 }
 export type CourtPage = PageResponse<Court>
+
+export interface CourtScheduleSlot {
+  startTime: string
+  endTime: string
+  totalPrice: number | null
+  priceConfigured: boolean
+  closed: boolean
+}
+
+export interface CourtSchedule {
+  courtId: string
+  date: string
+  currency: string
+  slots: CourtScheduleSlot[]
+}

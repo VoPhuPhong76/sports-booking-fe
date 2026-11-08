@@ -49,17 +49,27 @@ có thể xem xét framework khi yêu cầu đó xuất hiện.
 - Trang chủ responsive; giao diện khi backend lỗi/đang tải/chưa có dữ liệu.
 - Danh sách sân với keyword/city/sportId, query params trên URL, phân trang.
 - Chi tiết sân, ảnh, tiện ích, nội quy.
+- Chọn ngày/slot, tạm tính và tạo giữ chỗ; giữ lựa chọn khi đăng nhập và dùng lại key khi retry.
+- Lịch đặt của tôi: lọc trạng thái/ngày, phân trang; chi tiết booking, đếm ngược hold, đọc trạng thái thanh toán/hoàn tiền.
+- Checkout SePay: chọn phương thức, tạo/tiếp tục checkout và submit form ký sẵn; giữ key khi retry/reload.
+- Hủy booking: xác nhận, nhập lý do, gửi version hiện tại; xử lý xung đột và làm mới booking/payment.
+- Lịch sử/chi tiết thanh toán: lọc trạng thái, booking và ngày; xem attempts, transactions, refund summary.
+- Quản lý booking/payment cho PROVIDER/ADMIN: bộ lọc theo URL, phân trang và mở chi tiết theo scope BE.
+- Trang kết quả SePay: đọc payment/booking, polling mỗi 3 giây tối đa 60 giây, dừng theo trạng thái và kiểm tra lại thủ công.
 - Đăng nhập, đăng xuất, tải thông tin tài khoản.
 - Khôi phục phiên khi reload, refresh token khi gặp 401, chỉ refresh một lần cho request đồng thời.
 - Trang chủ sân mẫu liệt kê sân thuộc tài khoản; role PROVIDER.
 - Shared uploader: direct PUT R2, progress/cancel/retry; quản lý ảnh sân có quyền sở hữu.
+- Lớp dữ liệu booking/payment: types, API client và query/mutation hooks cho 10 endpoint BE đã xử lý.
 - Shared button, field, loading/error/empty state, layout, biến môi trường, alias `@/`.
 - CI kiểm tra formatting, lint, typecheck, test, build và browser tests.
 - PR template và hướng dẫn chia nhánh.
 
 Đây là base để phát triển tiếp, chưa phải frontend hoàn chỉnh của toàn bộ SRS.
 Chưa có giao diện đăng ký/xác minh/OTP, tìm kiếm nâng cao, chỉnh sửa thông tin sân,
-booking, thanh toán hoặc quản trị. Các API backend đó có thể được thêm theo mẫu trong features.
+thao tác hoàn tiền/đối soát. Xem [lịch sử và quản lý](docs/payment-management.md), [hủy/tiếp tục thanh toán](docs/booking-actions.md), [kết quả/polling](docs/payment-result.md), [checkout SePay](docs/checkout-sepay.md),
+[luồng booking đã tích hợp](docs/booking-flow.md), [lớp dữ liệu](docs/booking-payment-data.md)
+và [contract BE](docs/booking-payment-contract.md).
 
 ## Cấu trúc
 
@@ -68,7 +78,9 @@ src/
   app/                 providers, query client, router, route error
   features/
     auth/              schema, API, login/account, protected route
+    bookings/          types, API, hooks, danh sách/chi tiết, giữ key thao tác
     courts/            types, API, queries, cards, listing/detail
+    payments/          types, API, cache keys, query/mutation hooks
     provider/          trang danh sách sân của chủ sân
   pages/               home, forbidden, not found
   shared/
@@ -106,14 +118,13 @@ backend HTTPS và cấu hình CORS backend chỉ cho origin cần thiết. Vite 
 
 ## Phiên đăng nhập
 
-- Access token chỉ lưu trong memory.
-- Refresh token lưu trong sessionStorage để reload cùng tab có thể khôi phục phiên.
-- Logout xóa trạng thái local/cache và gọi endpoint logout nếu có access token.
-- Không log token hoặc đưa vào query string.
-- Role guard chỉ hỗ trợ UI; backend vẫn quyết định quyền truy cập.
-- sessionStorage vẫn đọc được bởi JavaScript, không phải bảo vệ trước XSS.
-  Khi nhóm nâng cấp auth production, ưu tiên refresh token trong HttpOnly Secure cookie,
-  cần thay đổi backend tương ứng; không giả định backend hiện hỗ trợ cookie.
+- Browser gửi `X-Auth-Transport: cookie`: refresh token ở cookie HttpOnly, SameSite=Lax, Secure ngoài loopback; access token chỉ ở memory. Cookie phiên không đặt Max-Age khi đăng nhập.
+- localStorage chỉ giữ metadata user/sessionId/cookieVersion trong protocol cookie. Token legacy được đọc để migration; sau login/refresh với BE mới, token thật được bỏ khỏi storage.
+- Web Locks tuần tự hóa login/refresh/logout. Cần HTTPS (localhost được phép) và trình duyệt hỗ trợ Web Locks. Request có deadline 20 giây, chờ khóa tối đa 30 giây.
+- Refresh có Idempotency-Key lưu trước khi gửi. BE lưu kết quả mã hóa, phục hồi trong 120 giây; FE giới hạn retry operation 110 giây. Quá cửa sổ này yêu cầu đăng nhập lại, không replay token cũ gây thu hồi mọi phiên.
+- Logout xóa trạng thái/cache và cookie khi endpoint hoàn tất. Metadata không phải bằng chứng xác thực; backend quyết định quyền.
+- Triển khai/restart BE mới trước FE. Production dùng HTTPS và reverse proxy cùng origin `/api/v1`, giữ đúng Host/scheme. Không trộn localhost với 127.0.0.1.
+- API legacy vẫn trả JSON token cho client không chọn cookie transport. Không log token hoặc đặt token trong URL.
 
 Không có tài khoản thử hoặc mật khẩu được ghi vào source. Dùng tài khoản đã tạo ở backend.
 

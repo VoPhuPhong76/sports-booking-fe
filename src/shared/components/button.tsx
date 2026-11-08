@@ -2,7 +2,7 @@ import type { ButtonHTMLAttributes } from 'react'
 import { LoaderCircle } from 'lucide-react'
 
 type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: 'primary' | 'secondary' | 'ghost'
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger'
   busy?: boolean
 }
 
