@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { setupIdentity, signIn, targetId, selfId } from './identity-fixture.js'
+import { setupIdentity, signIn, targetId, selfId, requiredAdmin } from './identity-fixture.js'
 
 test('register validates confirmation and submits only backend fields', async ({ page }) => {
   const state = await setupIdentity(page)
@@ -370,4 +370,15 @@ test('anonymous direct admin access returns to the requested URL after login', a
   await page.getByLabel('Mật khẩu', { exact: true }).fill('Password123')
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Vai trò PROVIDER', exact: true })).toBeVisible()
+})
+test('seeded admin without self-profile permission lands on the admin dashboard', async ({
+  page,
+}) => {
+  const state = await setupIdentity(page, { permissions: requiredAdmin })
+  await page.goto('/login')
+  await page.getByLabel('Email', { exact: true }).fill('admin@example.com')
+  await page.getByLabel('Mật khẩu', { exact: true }).fill('Password123')
+  await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Quản trị hệ thống', exact: true })).toBeVisible()
+  expect(state.calls.some((call) => call.path === '/users/me')).toBe(false)
 })
