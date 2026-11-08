@@ -164,7 +164,6 @@ async function performRequest(path: string, options: RequestOptions): Promise<Re
     response.status === 401 &&
     authenticated &&
     options.refresh !== false &&
-    !path.startsWith('/auth/') &&
     session.getRefreshToken()
   ) {
     options.signal?.throwIfAborted()
@@ -188,7 +187,7 @@ async function performRequest(path: string, options: RequestOptions): Promise<Re
     response = await fetch(requestUrl(path), { ...init, headers })
   }
 
-  if (response.status === 401 && authenticated && !path.startsWith('/auth/')) {
+  if (response.status === 401 && authenticated) {
     if (
       session.getSnapshot().user?.id === userUsed &&
       session.getAccessToken() === headers.get('Authorization')?.replace('Bearer ', '')

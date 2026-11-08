@@ -18,6 +18,7 @@ import { useAuth } from '@/shared/auth/use-auth'
 import { env } from '@/shared/config/env'
 import { initials } from '@/shared/utils/format'
 import { Button } from './button'
+import { canAdmin } from '@/features/identity/access'
 import { SiteFooter } from './site-footer'
 import { NavigationEffects } from './navigation-effects'
 
@@ -99,6 +100,14 @@ export function AppLayout() {
                 to="/management"
               >
                 <LayoutGrid size={16} aria-hidden="true" /> Quản lý đặt sân
+              </NavLink>
+            )}
+            {canAdmin(auth.user) && (
+              <NavLink
+                className={({ isActive }) => 'nav-link' + (isActive ? ' active' : '')}
+                to="/admin"
+              >
+                <LayoutGrid size={16} aria-hidden="true" /> Quản trị
               </NavLink>
             )}
           </nav>

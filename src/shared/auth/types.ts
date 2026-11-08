@@ -6,6 +6,7 @@ export const userSchema = z.object({
   fullName: z.string(),
   phone: z.string().nullable(),
   status: z.string(),
+  version: z.number().int().nonnegative().optional(),
   roles: z.array(z.string()),
   permissions: z.array(z.string()),
 })

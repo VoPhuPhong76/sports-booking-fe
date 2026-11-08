@@ -144,6 +144,12 @@ export const session = {
       listeners.delete(listener)
     }
   },
+  updateUser(user: TokenResponse['user'], expectedSessionId: string) {
+    sync()
+    if (expectedSessionId !== sessionId || snapshot.user?.id !== user.id) return
+    snapshot = { ...snapshot, user }
+    emit()
+  },
   apply(tokens: TokenResponse, expectedRevision?: number, newSession = false): boolean {
     sync()
     if (expectedRevision !== undefined && expectedRevision !== revision) return false
