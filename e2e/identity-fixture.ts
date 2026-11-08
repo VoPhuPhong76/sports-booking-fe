@@ -35,7 +35,7 @@ export const target = {
 }
 export const roles = [
   {
-    id: selfId,
+    id: 'a0000000-0000-0000-0000-000000000001',
     code: 'ADMIN',
     name: 'Quản trị viên',
     description: 'Quản trị hệ thống',
@@ -43,7 +43,7 @@ export const roles = [
     permissionCodes: requiredAdmin,
   },
   {
-    id: targetId,
+    id: 'a0000000-0000-0000-0000-000000000003',
     code: 'CUSTOMER',
     name: 'Khách hàng',
     description: null,
@@ -51,7 +51,7 @@ export const roles = [
     permissionCodes: ['USER_READ_SELF'],
   },
   {
-    id: '33333333-3333-4333-8333-333333333333',
+    id: 'a0000000-0000-0000-0000-000000000002',
     code: 'PROVIDER',
     name: 'Chủ sân',
     description: 'Quản lý sân',
@@ -194,7 +194,7 @@ export async function setupIdentity(
     if (path === '/permissions') {
       const module = url.searchParams.get('module')
       const catalog = allPermissions.map((code, index) => ({
-        id: `44444444-4444-4444-8444-${String(index).padStart(12, '0')}`,
+        id: `b0000000-0000-0000-0000-${String(index + 1).padStart(12, '0')}`,
         code,
         name: code,
         description: 'Quyền ' + code,
