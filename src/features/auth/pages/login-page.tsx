@@ -10,11 +10,13 @@ import { useAuth } from '@/shared/auth/use-auth'
 import { ApiError, errorMessage } from '@/shared/api/errors'
 import { Button } from '@/shared/components/button'
 import { FormField } from '@/shared/components/form-field'
+import type { User } from '@/shared/auth/types'
+import { can, canAdmin } from '@/features/identity/access'
 import { SessionRestoreState } from '../components/session-restore-state'
 import { login } from '../api'
 import { loginSchema, type LoginValues } from '../schemas'
 
-function safeReturnPath(state: unknown): string {
+function safeReturnPath(state: unknown): string | undefined {
   if (
     state &&
     typeof state === 'object' &&
@@ -26,7 +28,11 @@ function safeReturnPath(state: unknown): string {
   ) {
     return state.from
   }
-  return '/account'
+  return undefined
+}
+
+function landingPath(user: User) {
+  return canAdmin(user) && !can(user, 'USER_READ_SELF') ? '/admin' : '/account'
 }
 
 export function Component() {
@@ -52,10 +58,10 @@ export function Component() {
     const stillHere = captureNavigation()
     setServerError('')
     try {
-      await login(values)
+      const user = await login(values)
       if (!stillHere()) return
       queryClient.clear()
-      navigate(returnPath, { replace: true })
+      navigate(returnPath ?? landingPath(user), { replace: true })
     } catch (error) {
       if (!stillHere()) return
       setServerError(errorMessage(error))
@@ -69,7 +75,10 @@ export function Component() {
 
   if (auth.status === 'restoring' || auth.status === 'restore-unavailable')
     return <SessionRestoreState unavailable={auth.status === 'restore-unavailable'} />
-  if (auth.user) return navigation.state === 'idle' ? <Navigate to={returnPath} replace /> : null
+  if (auth.user)
+    return navigation.state === 'idle' ? (
+      <Navigate to={returnPath ?? landingPath(auth.user)} replace />
+    ) : null
 
   return (
     <div className="container auth-page">
