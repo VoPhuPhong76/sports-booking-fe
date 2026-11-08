@@ -215,7 +215,8 @@ function RoleEditor({
       {pending && (
         <div className="identity-stack">
           <p role="status">
-            OTP đã được gửi. Bộ quyền được giữ nguyên trong khi xác nhận. Còn {seconds} giây.
+            Yêu cầu OTP đã được tiếp nhận. Hãy kiểm tra email của tài khoản quản trị và dùng mã mới
+            nhất. Còn {seconds} giây.
           </p>
           {seconds > 0 && (
             <IdentityForm

@@ -64,8 +64,10 @@ export const currentPasswordSchema = z.object({
 export const versionSchema = z.number().int().nonnegative()
 export const editableUserSchema = userSchema.extend({ version: versionSchema })
 export type EditableUser = z.infer<typeof editableUserSchema>
+// PostgreSQL accepts the UUID-shaped IDs used by the backend's Identity seed migration.
+const rbacIdSchema = z.guid()
 export const roleSchema = z.object({
-  id: z.uuid(),
+  id: rbacIdSchema,
   code: z.string(),
   name: z.string(),
   description: z.string().nullable(),
@@ -74,7 +76,7 @@ export const roleSchema = z.object({
 })
 export type Role = z.infer<typeof roleSchema>
 export const permissionSchema = z.object({
-  id: z.uuid(),
+  id: rbacIdSchema,
   code: z.string(),
   name: z.string(),
   description: z.string().nullable(),
