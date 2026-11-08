@@ -61,6 +61,29 @@ describe('API authentication foundation', () => {
     expect(session.getAccessToken()).toBe('access-new')
   })
 
+  it.each(['offline', '503'])('can refresh an active session after %s', async (failure) => {
+    session.apply(tokens)
+    let available = false
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init: RequestInit) => {
+        if (url.endsWith('/auth/refresh')) {
+          if (available) return envelope({ ...tokens, accessToken: 'new-access' })
+          if (failure === 'offline') throw new TypeError('Failed to fetch')
+          return Response.json({}, { status: 503 })
+        }
+        return new Headers(init.headers).get('Authorization') === 'Bearer new-access'
+          ? envelope('recovered')
+          : unauthorized()
+      }),
+    )
+    await expect(apiRequest('/users/me')).rejects.toThrow()
+    expect(session.getSnapshot().status).toBe('authenticated')
+    expect(session.getRefreshToken()).toBe(tokens.refreshToken)
+    available = true
+    await expect(apiRequest('/users/me')).resolves.toBe('recovered')
+  })
+
   it('clears a session when refresh is rejected', async () => {
     session.apply(tokens)
     vi.stubGlobal(

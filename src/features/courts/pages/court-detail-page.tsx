@@ -1,6 +1,7 @@
 import { Link, useParams } from 'react-router'
 import { ArrowLeft, MapPin, Check, ListChecks } from 'lucide-react'
 import { useCourt } from '../queries'
+import { CourtBookingPanel } from '../components/court-booking-panel'
 import { assetUrl } from '@/shared/utils/assets'
 import { ErrorState, LoadingState } from '@/shared/components/page-state'
 
@@ -50,6 +51,7 @@ export function Component() {
             ))}
         </div>
       )}
+      <CourtBookingPanel courtId={data.id} />
       <div className="detail-columns">
         <section className="content-panel">
           <h2>Về sân</h2>

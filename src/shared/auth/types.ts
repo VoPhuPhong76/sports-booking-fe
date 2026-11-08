@@ -20,8 +20,9 @@ export const tokenResponseSchema = z.object({
 
 export type User = z.infer<typeof userSchema>
 export type TokenResponse = z.infer<typeof tokenResponseSchema>
-export type AuthStatus = 'restoring' | 'authenticated' | 'anonymous'
+export type AuthStatus = 'restoring' | 'restore-unavailable' | 'authenticated' | 'anonymous'
 export interface AuthSnapshot {
+  restoreError?: unknown
   status: AuthStatus
   user: User | null
 }

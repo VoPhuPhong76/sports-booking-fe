@@ -1,5 +1,27 @@
 import { apiRequest } from '@/shared/api/client'
 import { ApiError } from '@/shared/api/errors'
+import { session } from '@/shared/auth/session'
+import { requireCurrentUser } from '@/shared/auth/require-user'
+import { z } from 'zod'
+import { parseResponse, instantSchema } from '@/shared/api/schema'
+
+const ticketSchema = z.object({
+  uploadId: z.string().min(1),
+  uploadUrl: z.url(),
+  method: z.literal('PUT'),
+  headers: z.record(z.string(), z.string()),
+  expiresAt: instantSchema,
+})
+const verifiedSchema = z.object({
+  uploadId: z.string().min(1),
+  contentType: z.enum(['image/png', 'image/jpeg']),
+  sizeBytes: z
+    .number()
+    .int()
+    .positive()
+    .max(5 * 1024 * 1024),
+  status: z.enum(['READY', 'ATTACHED']),
+})
 
 export interface UploadScope {
   purpose: string
@@ -94,6 +116,13 @@ export function putImage(
 
 /** A retry resumes verification/attachment without unnecessarily uploading the file again. */
 export class ImageUploadTask {
+  private readonly userId = session.getSnapshot().user?.id
+  private readonly sessionId = session.getSessionId()
+  private requireOwner() {
+    requireCurrentUser(this.userId)
+    if (session.getSessionId() !== this.sessionId)
+      throw new ApiError(401, 'SESSION_CHANGED', 'Phiên đăng nhập đã thay đổi.')
+  }
   private ticket?: UploadTicket
   private uploaded = false
   private verified?: VerifiedImage
@@ -109,20 +138,24 @@ export class ImageUploadTask {
     signal: AbortSignal,
     onProgress: (progress: UploadProgress) => void,
   ): Promise<VerifiedImage> {
+    this.requireOwner()
     signal.throwIfAborted()
     if (this.verified) return this.verified
     if (!this.ticket) {
       onProgress({ stage: 'preparing', percent: 0 })
-      this.ticket = await apiRequest<UploadTicket>('/uploads', {
-        method: 'POST',
-        json: {
-          ...this.scope,
-          fileName: this.file.name,
-          contentType: this.file.type,
-          sizeBytes: this.file.size,
-        },
-        signal,
-      })
+      this.ticket = parseResponse(
+        ticketSchema,
+        await apiRequest<unknown>('/uploads', {
+          method: 'POST',
+          json: {
+            ...this.scope,
+            fileName: this.file.name,
+            contentType: this.file.type,
+            sizeBytes: this.file.size,
+          },
+          signal,
+        }),
+      )
     }
     if (!this.uploaded) {
       if (Date.parse(this.ticket.expiresAt) <= Date.now()) {
@@ -135,15 +168,20 @@ export class ImageUploadTask {
       this.uploaded = true
     }
     onProgress({ stage: 'verifying', percent: 100 })
-    this.verified = await apiRequest<VerifiedImage>(
-      '/uploads/' + this.ticket.uploadId + '/complete',
-      { method: 'POST', signal },
+    this.requireOwner()
+    this.verified = parseResponse(
+      verifiedSchema,
+      await apiRequest<unknown>('/uploads/' + this.ticket.uploadId + '/complete', {
+        method: 'POST',
+        signal,
+      }),
     )
     return this.verified
   }
 
   async cancel(): Promise<void> {
     if (!this.ticket) return
+    this.requireOwner()
     await apiRequest('/uploads/' + this.ticket.uploadId, { method: 'DELETE' })
   }
 }
