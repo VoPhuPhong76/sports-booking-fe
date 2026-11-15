@@ -32,6 +32,7 @@ function safeReturnPath(state: unknown): string | undefined {
 }
 
 function landingPath(user: User) {
+  if (user.roles.includes('ADMIN')) return '/admin'
   return canAdmin(user) && !can(user, 'USER_READ_SELF') ? '/admin' : '/account'
 }
 

@@ -39,8 +39,11 @@ test('admin opens the dedicated workspace and moderates a review with a reason',
       }),
     })
   })
-  await signIn(page)
-  await page.goto('/admin')
+  await page.goto('/login')
+  await page.getByLabel('Email', { exact: true }).fill('admin@example.com')
+  await page.getByLabel('Mật khẩu', { exact: true }).fill('Password123')
+  await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
+  await expect(page).toHaveURL(/\/admin$/)
   await expect(page.getByRole('heading', { name: 'Quản trị hệ thống' })).toBeVisible()
   await expect(page.locator('.admin-metrics strong').first()).toHaveText(/\d+/)
   await page.screenshot({ path: info.outputPath('admin-desktop.png') })

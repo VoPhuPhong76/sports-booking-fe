@@ -51,7 +51,11 @@ export function Component() {
             <PanelLeft /> Quản trị
           </span>
           <div>
-            <Link className="account-link" to="/account" aria-label="Tài khoản của tôi">
+            <Link
+              className="account-link"
+              to={can(user, 'USER_READ_SELF') ? '/account' : '/account/security'}
+              aria-label="Tài khoản của tôi"
+            >
               <span className="avatar">{initials(user?.fullName ?? '')}</span>
               {user?.fullName}
             </Link>
