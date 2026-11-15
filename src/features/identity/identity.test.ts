@@ -72,8 +72,9 @@ describe('Identity input and concurrency contracts', () => {
       }).success,
     ).toBe(false)
   })
-  it('uses permissions rather than an ADMIN label to expose administration', () => {
-    expect(canAdmin({ ...tokens.user, permissions: [] })).toBe(false)
+  it('allows moderators and delegated identity staff into the admin workspace', () => {
+    expect(canAdmin({ ...tokens.user, permissions: [] })).toBe(true)
+    expect(canAdmin({ ...tokens.user, roles: ['CUSTOMER'], permissions: [] })).toBe(false)
     expect(canAdmin({ ...tokens.user, roles: ['PROVIDER'] })).toBe(true)
   })
 })

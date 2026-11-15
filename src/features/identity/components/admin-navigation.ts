@@ -1,23 +1,28 @@
+import { Users, UserPlus, ShieldCheck, KeyRound } from 'lucide-react'
 export const adminLinks = [
   {
+    icon: Users,
     path: '/admin/users',
     title: 'Người dùng',
     permission: 'USER_READ',
     description: 'Danh sách, thông tin và trạng thái tài khoản.',
   },
   {
+    icon: UserPlus,
     path: '/admin/users/new',
     title: 'Tạo người dùng',
     permission: 'USER_CREATE',
     description: 'Cấp tài khoản với các vai trò được lựa chọn.',
   },
   {
+    icon: ShieldCheck,
     path: '/admin/roles',
     title: 'Vai trò',
     permission: 'ROLE_READ',
     description: 'Xem và quản lý quyền theo vai trò.',
   },
   {
+    icon: KeyRound,
     path: '/admin/permissions',
     title: 'Danh mục quyền',
     permission: 'ROLE_READ',

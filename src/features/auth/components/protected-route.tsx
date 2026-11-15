@@ -1,15 +1,16 @@
 import { Navigate, Outlet, useLocation } from 'react-router'
 import { useAuth } from '@/shared/auth/use-auth'
+import { canAdmin } from '@/features/identity/access'
 import { SessionRestoreState } from './session-restore-state'
 
 export function ProtectedRoute({
   roles,
   permissions,
-  anyPermissions,
+  adminWorkspace,
 }: {
   roles?: string[]
   permissions?: string[]
-  anyPermissions?: string[]
+  adminWorkspace?: boolean
 }) {
   const auth = useAuth()
   const location = useLocation()
@@ -27,10 +28,7 @@ export function ProtectedRoute({
   ) {
     return <Navigate to="/403" replace />
   }
-  if (
-    anyPermissions &&
-    !anyPermissions.some((permission) => auth.user?.permissions.includes(permission))
-  ) {
+  if (adminWorkspace && !canAdmin(auth.user)) {
     return <Navigate to="/403" replace />
   }
   return <Outlet />

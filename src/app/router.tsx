@@ -5,7 +5,6 @@ import { AppLayout } from '@/shared/components/app-layout'
 import { ProtectedRoute } from '@/features/auth/components/protected-route'
 import { RouteError } from './route-error'
 import { LoadingState } from '@/shared/components/page-state'
-import { adminPermissions } from '@/features/identity/access'
 
 export const router = createBrowserRouter([
   {
@@ -63,51 +62,6 @@ export const router = createBrowserRouter([
         ],
       },
       {
-        element: <ProtectedRoute anyPermissions={adminPermissions} />,
-        children: [
-          {
-            path: 'admin',
-            lazy: () => import('@/features/identity/components/admin-layout'),
-            children: [
-              { index: true, lazy: () => import('@/features/identity/pages/admin-home-page') },
-              {
-                element: <ProtectedRoute permissions={['USER_READ']} />,
-                children: [
-                  { path: 'users', lazy: () => import('@/features/identity/pages/users-page') },
-                  {
-                    path: 'users/:id',
-                    lazy: () => import('@/features/identity/pages/user-detail-page'),
-                  },
-                ],
-              },
-              {
-                element: <ProtectedRoute permissions={['USER_CREATE']} />,
-                children: [
-                  {
-                    path: 'users/new',
-                    lazy: () => import('@/features/identity/pages/create-user-page'),
-                  },
-                ],
-              },
-              {
-                element: <ProtectedRoute permissions={['ROLE_READ']} />,
-                children: [
-                  { path: 'roles', lazy: () => import('@/features/identity/pages/roles-page') },
-                  {
-                    path: 'roles/:code',
-                    lazy: () => import('@/features/identity/pages/role-detail-page'),
-                  },
-                  {
-                    path: 'permissions',
-                    lazy: () => import('@/features/identity/pages/permissions-page'),
-                  },
-                ],
-              },
-            ],
-          },
-        ],
-      },
-      {
         element: <ProtectedRoute roles={['CUSTOMER']} />,
         children: [
           { path: 'bookings', lazy: () => import('@/features/bookings/pages/bookings-page') },
@@ -157,6 +111,59 @@ export const router = createBrowserRouter([
       },
       { path: '403', lazy: () => import('@/pages/forbidden-page') },
       { path: '*', lazy: () => import('@/pages/not-found-page') },
+    ],
+  },
+  {
+    HydrateFallback: LoadingState,
+    ErrorBoundary: RouteError,
+    element: <ProtectedRoute adminWorkspace />,
+    children: [
+      {
+        path: 'admin',
+        lazy: () => import('@/features/identity/components/admin-layout'),
+        children: [
+          { index: true, lazy: () => import('@/features/identity/pages/admin-home-page') },
+          {
+            element: <ProtectedRoute roles={['ADMIN']} />,
+            children: [
+              { path: 'reviews', lazy: () => import('@/features/identity/pages/reviews-page') },
+            ],
+          },
+          {
+            element: <ProtectedRoute permissions={['USER_READ']} />,
+            children: [
+              { path: 'users', lazy: () => import('@/features/identity/pages/users-page') },
+              {
+                path: 'users/:id',
+                lazy: () => import('@/features/identity/pages/user-detail-page'),
+              },
+            ],
+          },
+          {
+            element: <ProtectedRoute permissions={['USER_CREATE']} />,
+            children: [
+              {
+                path: 'users/new',
+                lazy: () => import('@/features/identity/pages/create-user-page'),
+              },
+            ],
+          },
+          {
+            element: <ProtectedRoute permissions={['ROLE_READ']} />,
+            children: [
+              { path: 'roles', lazy: () => import('@/features/identity/pages/roles-page') },
+              {
+                path: 'roles/:code',
+                lazy: () => import('@/features/identity/pages/role-detail-page'),
+              },
+              {
+                path: 'permissions',
+                lazy: () => import('@/features/identity/pages/permissions-page'),
+              },
+            ],
+          },
+        ],
+      },
     ],
   },
 ])
