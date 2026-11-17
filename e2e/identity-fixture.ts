@@ -207,7 +207,7 @@ export async function setupIdentity(
   return state
 }
 export async function signIn(page: Page) {
-  await page.goto('/login')
+  await page.goto('/account')
   await page.getByLabel('Email', { exact: true }).fill('admin@example.com')
   await page.getByLabel('Mật khẩu', { exact: true }).fill('Password123')
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()

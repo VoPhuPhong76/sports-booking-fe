@@ -1,6 +1,5 @@
-import { useState } from 'react'
-import { Link, NavLink, Outlet, useNavigate } from 'react-router'
-import { useQueryClient } from '@tanstack/react-query'
+import { LogoutButton } from './logout-button'
+import { Link, NavLink, Outlet } from 'react-router'
 import {
   ArrowUpRight,
   CalendarDays,
@@ -8,12 +7,10 @@ import {
   CreditCard,
   House,
   LayoutGrid,
-  LogOut,
   MapPin,
   LoaderCircle,
 } from 'lucide-react'
 import { restoreSession } from '@/shared/api/client'
-import { logout } from '@/features/auth/api'
 import { useAuth } from '@/shared/auth/use-auth'
 import { env } from '@/shared/config/env'
 import { initials } from '@/shared/utils/format'
@@ -24,24 +21,6 @@ import { NavigationEffects } from './navigation-effects'
 
 export function AppLayout() {
   const auth = useAuth()
-  const queryClient = useQueryClient()
-  const navigate = useNavigate()
-  const [loggingOut, setLoggingOut] = useState(false)
-
-  async function handleLogout() {
-    setLoggingOut(true)
-    await queryClient.cancelQueries()
-    try {
-      await logout()
-    } catch {
-      // Local session is already cleared even if the server is temporarily unavailable.
-    } finally {
-      queryClient.clear()
-      setLoggingOut(false)
-      navigate('/', { replace: true })
-    }
-  }
-
   return (
     <>
       <a className="skip-link" href="#main-content">
@@ -118,17 +97,7 @@ export function AppLayout() {
                   <span className="avatar">{initials(auth.user.fullName)}</span>
                   <span className="account-name">{auth.user.fullName}</span>
                 </Link>
-                <Button
-                  variant="ghost"
-                  className="logout-button"
-                  onClick={() => {
-                    void handleLogout()
-                  }}
-                  busy={loggingOut}
-                  aria-label="Đăng xuất"
-                >
-                  <LogOut size={18} aria-hidden="true" />
-                </Button>
+                <LogoutButton />
               </>
             ) : auth.status === 'restoring' ? (
               <span className="text-link" role="status">

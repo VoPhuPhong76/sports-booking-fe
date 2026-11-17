@@ -25,7 +25,9 @@ export function can(user: User | null, permission: string) {
   return user?.permissions.includes(permission) ?? false
 }
 export function canAdmin(user: User | null) {
-  return adminPermissions.some((permission) => can(user, permission))
+  return (
+    !!user?.roles.includes('ADMIN') || adminPermissions.some((permission) => can(user, permission))
+  )
 }
 export const userStatusLabels: Record<string, string> = {
   ACTIVE: 'Đang hoạt động',

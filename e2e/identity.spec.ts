@@ -219,7 +219,13 @@ test('admin cannot lock, disable or replace their own roles', async ({ page }) =
 test('administration uses exact permissions and protects direct URLs', async ({ page }) => {
   const state = await setupIdentity(page, { permissions: ['USER_READ_SELF'], role: 'ADMIN' })
   await signIn(page)
-  await expect(page.getByRole('link', { name: 'Quản trị', exact: true })).toHaveCount(0)
+  await page.goto('/admin')
+  await expect(
+    page
+      .getByRole('navigation', { name: 'Quản trị hệ thống' })
+      .getByRole('link', { name: 'Đánh giá sân' }),
+  ).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Điều hướng chính' })).toHaveCount(0)
   await page.goto('/admin/users')
   await expect(
     page.getByRole('heading', { name: 'Bạn chưa có quyền truy cập.', exact: true }),
