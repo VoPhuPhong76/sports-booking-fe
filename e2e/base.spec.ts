@@ -38,6 +38,13 @@ function tokenData(roles = ['CUSTOMER']) {
     user: { ...user, roles },
   }
 }
+async function expireSharedAccessToken(page: Page) {
+  await page.evaluate(() => {
+    const key = 'sports-booking.auth-session'
+    const stored = JSON.parse(localStorage.getItem(key)!)
+    localStorage.setItem(key, JSON.stringify({ ...stored, accessExpiresAt: Date.now() - 1 }))
+  })
+}
 async function mockApi(page: Page, sharedRefresh = false) {
   await page.route('**/api/v1/**', async (route) => {
     const url = new URL(route.request().url())
@@ -227,6 +234,7 @@ test('unknown routes preserve login through reload and a temporary restore failu
     await waiting
     await route.fulfill({ status: 503, json: { code: 'UNAVAILABLE' } })
   })
+  await expireSharedAccessToken(page)
   await page.reload()
   await expect(page.getByText('Đang khôi phục phiên…', { exact: true })).toBeVisible()
   await expect(page.getByRole('link', { name: /^Đăng nhập/ })).toHaveCount(0)
@@ -243,6 +251,26 @@ test('unknown routes preserve login through reload and a temporary restore failu
   await expect(page).toHaveURL(/does-not-exist\/nested\?test=1$/)
   await page.getByRole('link', { name: 'Hồ sơ cá nhân', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Thông tin cá nhân' })).toBeVisible()
+})
+
+test('a new tab and reload reuse a fresh shared access token', async ({ page, context }) => {
+  let attempts = 0
+  await context.route('**/api/v1/auth/refresh', (route) => {
+    attempts++
+    return route.abort('failed')
+  })
+  await page.goto('/login')
+  await page.getByLabel('Email', { exact: true }).fill(user.email)
+  await page.getByLabel('Mật khẩu', { exact: true }).fill('example-password')
+  await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Thông tin cá nhân' })).toBeVisible()
+  const second = await context.newPage()
+  await mockApi(second, true)
+  await second.goto('/account')
+  await expect(second.getByRole('heading', { name: 'Thông tin cá nhân' })).toBeVisible()
+  await second.reload()
+  await expect(second.getByRole('heading', { name: 'Thông tin cá nhân' })).toBeVisible()
+  expect(attempts).toBe(0)
 })
 
 test('shares login, serializes rotating refresh tokens and synchronizes logout across tabs', async ({
@@ -271,6 +299,7 @@ test('shares login, serializes rotating refresh tokens and synchronizes logout a
   await page.getByLabel('Mật khẩu', { exact: true }).fill('example-password')
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Thông tin cá nhân' })).toBeVisible()
+  await expireSharedAccessToken(page)
   const second = await context.newPage()
   const third = await context.newPage()
   for (const tab of [second, third]) {
