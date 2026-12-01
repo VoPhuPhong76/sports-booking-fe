@@ -5,6 +5,7 @@ export const sportSchema = z.object({
   code: z.string(),
   name: z.string(),
   description: z.string().nullable(),
+  imageUrl: z.string().nullish(),
 })
 export const courtImageSchema = z.object({
   id,

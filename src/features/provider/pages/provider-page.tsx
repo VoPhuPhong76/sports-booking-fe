@@ -19,7 +19,9 @@ export function Component() {
       <div className="page-heading">
         <p className="eyebrow">DÀNH CHO CHỦ SÂN</p>
         <h1>Sân của tôi</h1>
-        <p className="muted">Danh sách sân thuộc tài khoản của bạn.</p>
+        <Link className="button button-primary" to="/provider/courts/new">
+          Tạo sân
+        </Link>
       </div>
       {query.isPending && <LoadingState />}
       {query.isError && (
