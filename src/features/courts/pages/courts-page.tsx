@@ -1,4 +1,5 @@
 import type { FormEvent } from 'react'
+import { CourtRecommendations } from '@/features/recommendations/court-recommendations'
 import { useSearchParams } from 'react-router'
 import { MapPin, Search } from 'lucide-react'
 import { useCourts, useSports } from '../queries'
@@ -82,6 +83,7 @@ export function Component() {
           Chưa tải được bộ lọc môn thể thao. Bạn vẫn có thể tìm theo tên và thành phố.
         </p>
       )}
+      <CourtRecommendations city={params.get('city') || ''} sportId={params.get('sportId') || ''} />
       {courts.isPending && <LoadingState label="Đang tìm sân phù hợp…" />}
       {courts.isError && (
         <ErrorState

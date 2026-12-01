@@ -4,10 +4,10 @@ import { Link } from 'react-router'
 import { assetUrl } from '@/shared/utils/assets'
 import type { Court } from '../types'
 
-export function CourtCard({ court }: { court: Court }) {
+export function CourtCard({ court, date }: { court: Court; date?: string }) {
   const [failedCover, setFailedCover] = useState<string>()
   const cover = court.coverImageUrl ? assetUrl(court.coverImageUrl) : undefined
-  const detailPath = '/courts/' + court.id
+  const detailPath = '/courts/' + court.id + (date ? '?' + new URLSearchParams({ date }) : '')
   return (
     <article className="court-card">
       <Link to={detailPath} className="court-media" aria-label={'Xem ' + court.name}>

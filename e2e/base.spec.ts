@@ -381,3 +381,45 @@ test('cookie auth shares login with an open tab without persisting credentials',
   await second.getByRole('button', { name: 'Đăng xuất', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Đăng nhập', exact: true })).toBeVisible()
 })
+
+test('recommendations apply the selected sport, time range and budget independently of search', async ({
+  page,
+}) => {
+  await page.route('**/api/v1/recommendations/courts?*', (route) => {
+    const params = new URL(route.request().url()).searchParams
+    const match = params.has('date')
+      ? {
+          date: params.get('date'),
+          startTime: params.get('startTime'),
+          endTime: params.get('endTime'),
+          totalPrice: 100000,
+          currency: 'VND',
+        }
+      : null
+    const suggestedCourt = { ...court, name: 'Sân được gợi ý' }
+    return route.fulfill({
+      json: envelope([{ court: suggestedCourt, match, personalized: false }]),
+    })
+  })
+
+  await page.goto('/courts?sportId=' + sportId)
+  const section = page.getByRole('region', { name: 'Sân gợi ý cho bạn' })
+  await expect(section.getByRole('heading', { name: 'Sân được gợi ý' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Sân thử nghiệm', exact: true })).toBeVisible()
+
+  await section.getByLabel('Ngày chơi').fill('2030-06-02')
+  await section.getByLabel('Từ giờ').fill('09:00')
+  await section.getByLabel('Đến giờ').fill('10:00')
+  await section.getByLabel('Tổng giá tối đa (đ)').fill('100000')
+  const response = page.waitForResponse((item) => item.url().includes('date=2030-06-02'))
+  await section.getByRole('button', { name: 'Cập nhật gợi ý' }).click()
+  const url = new URL((await response).url())
+  expect(Object.fromEntries(url.searchParams)).toEqual({
+    sportId,
+    date: '2030-06-02',
+    startTime: '09:00',
+    endTime: '10:00',
+    maxPrice: '100000',
+  })
+  await expect(section.getByText(/09:00–10:00/)).toBeVisible()
+})

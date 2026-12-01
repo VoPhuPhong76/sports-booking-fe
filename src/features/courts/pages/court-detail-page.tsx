@@ -1,3 +1,7 @@
+import { useEffect } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useAuth } from '@/shared/auth/use-auth'
+import { recordCourtView } from '@/features/recommendations/api'
 import { Link, useParams } from 'react-router'
 import { ArrowLeft, MapPin, Check, ListChecks } from 'lucide-react'
 import { useCourt } from '../queries'
@@ -8,6 +12,18 @@ import { ErrorState, LoadingState } from '@/shared/components/page-state'
 export function Component() {
   const { id = '' } = useParams()
   const court = useCourt(id)
+  const courtId = court.data?.id
+  const { user } = useAuth()
+  const customerId = user?.roles.includes('CUSTOMER') ? user.id : undefined
+  const client = useQueryClient()
+  useEffect(() => {
+    if (!courtId || !customerId) return
+    const controller = new AbortController()
+    void recordCourtView(courtId, customerId, controller.signal)
+      .then(() => client.invalidateQueries({ queryKey: ['court-recommendations', customerId] }))
+      .catch(() => {})
+    return () => controller.abort()
+  }, [courtId, customerId, client])
   if (court.isPending) return <LoadingState label="Đang tải thông tin sân…" />
   if (court.isError)
     return (
