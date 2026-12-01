@@ -132,6 +132,10 @@ export const router = createBrowserRouter([
             path: 'provider/courts/:id/images',
             lazy: () => import('@/features/provider/pages/court-images-page'),
           },
+          {
+            path: 'provider/courts/new',
+            lazy: () => import('@/features/provider/pages/create-court-page'),
+          },
           { path: 'provider', lazy: () => import('@/features/provider/pages/provider-page') },
         ],
       },
@@ -156,6 +160,7 @@ export const router = createBrowserRouter([
                 path: 'recommendations',
                 lazy: () => import('@/features/recommendations/recommendation-settings-page'),
               },
+              { path: 'sports', lazy: () => import('@/features/sports/sports-page') },
               { path: 'reviews', lazy: () => import('@/features/identity/pages/reviews-page') },
               { path: 'refunds', lazy: () => import('@/features/payments/pages/refunds-page') },
               {

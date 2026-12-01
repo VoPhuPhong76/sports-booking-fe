@@ -10,6 +10,7 @@ import {
   Search,
 } from 'lucide-react'
 import { useSports } from '@/features/courts/queries'
+import { assetUrl } from '@/shared/utils/assets'
 import { SportPicker } from '@/features/courts/components/sport-picker'
 import { FinderField } from '@/shared/components/finder-field'
 import { Button } from '@/shared/components/button'
@@ -131,7 +132,10 @@ export function Component() {
             const params = new URLSearchParams(
               'id' in sport ? { sportId: sport.id } : { keyword: sport.name },
             )
-            const photo = sportPhotos[sport.code]
+            const photo =
+              'imageUrl' in sport && sport.imageUrl
+                ? assetUrl(sport.imageUrl)
+                : sportPhotos[sport.code]
             return (
               <Link
                 key={'id' in sport ? sport.id : sport.code}
