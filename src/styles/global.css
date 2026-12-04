@@ -244,21 +244,17 @@
   }
   .brand {
     display: flex;
-    gap: 10px;
-    align-items: center;
+    flex-direction: column;
+    gap: 3px;
+    align-items: flex-start;
     flex-shrink: 0;
-  }
-  .brand > span {
-    font-size: 1.37rem;
-    font-weight: 700;
-    letter-spacing: -0.055em;
   }
   .brand small {
     display: block;
     font-size: 0.54rem;
     font-weight: 700;
     letter-spacing: 0.1em;
-    margin-top: 2px;
+    align-self: flex-end;
     color: var(--muted);
   }
   .main-nav {
@@ -1732,13 +1728,6 @@
       gap: 12px;
       flex-wrap: wrap;
       padding: 15px 0;
-    }
-    .brand > span {
-      font-size: 1.2rem;
-    }
-    .brand img {
-      width: 32px;
-      height: 32px;
     }
     .main-nav {
       order: 3;

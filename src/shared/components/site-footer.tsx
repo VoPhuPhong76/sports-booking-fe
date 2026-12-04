@@ -1,7 +1,9 @@
 import { ArrowUp, ArrowUpRight } from 'lucide-react'
+import type { MouseEvent } from 'react'
 import { Link } from 'react-router'
 import type { AuthSnapshot } from '@/shared/auth/types'
 import { env } from '@/shared/config/env'
+import { BrandLogo } from './brand-logo'
 
 const footerNavigation = { fromSiteFooter: true }
 const currentYear = new Date().getFullYear()
@@ -10,6 +12,17 @@ export function SiteFooter({ user, status }: AuthSnapshot) {
   const customer = user?.roles.includes('CUSTOMER')
   const provider = user?.roles.includes('PROVIDER')
   const manager = provider || user?.roles.includes('ADMIN')
+
+  function returnToTop(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+      return
+    event.preventDefault()
+    document.getElementById('dau-trang')?.focus({ preventScroll: true })
+    window.scrollTo({
+      top: 0,
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+    })
+  }
 
   return (
     <footer className="site-footer">
@@ -22,8 +35,7 @@ export function SiteFooter({ user, status }: AuthSnapshot) {
               state={footerNavigation}
               aria-label={env.appName + ' — về trang chủ'}
             >
-              <img src="/favicon.svg" alt="" width="46" height="46" />
-              {env.appName}
+              <BrandLogo inverse />
             </Link>
             <p>Tìm sân theo môn và khu vực, chọn giờ chơi và theo dõi lịch đặt ở một nơi.</p>
           </div>
@@ -80,7 +92,7 @@ export function SiteFooter({ user, status }: AuthSnapshot) {
           <small>
             © {currentYear} {env.appName}
           </small>
-          <a className="footer-top" href="#dau-trang">
+          <a className="footer-top" href="#dau-trang" onClick={returnToTop}>
             Về đầu trang{' '}
             <span>
               <ArrowUp size={15} aria-hidden="true" />

@@ -1,11 +1,13 @@
 import type { FormEvent } from 'react'
-import { Link, useLocation, useSearchParams } from 'react-router'
+import { Link, useLocation } from 'react-router'
+import { useFilterDraft, useFilterParams } from '@/shared/hooks/use-filter-params'
 import { ArrowRight, CreditCard, RefreshCw, SlidersHorizontal } from 'lucide-react'
 import { readBookingDate, formatBookingTime } from '@/features/bookings/presentation'
 import { useAuth } from '@/shared/auth/use-auth'
 import { Button } from '@/shared/components/button'
 import { ManagementNav } from '@/shared/components/management-nav'
-import { EmptyState, ErrorState, LoadingState } from '@/shared/components/page-state'
+import { EmptyState, ErrorState } from '@/shared/components/page-state'
+import { ResultsRegion } from '@/shared/components/results-region'
 import { RecordPagination } from '@/shared/components/record-pagination'
 import { formatMoney, readPage } from '@/shared/utils/format'
 import {
@@ -18,15 +20,17 @@ import { PaymentStatusBadge } from '../components/payment-status'
 import { paymentNeedsReview } from '../checkout-policy'
 import { paymentStatusLabels, readPaymentStatus } from '../presentation'
 import { usePayments } from '../queries'
+import { useWorkspace } from '@/shared/hooks/use-workspace'
 
 export function Component() {
   return <PaymentListPage />
 }
 
 export function PaymentListPage({ managed = false }: { managed?: boolean }) {
+  const workspace = useWorkspace()
   const { user } = useAuth()
   const location = useLocation()
-  const [params, setParams] = useSearchParams()
+  const [params, setParams] = useFilterParams()
   const status = readPaymentStatus(params.get('status'))
   const bookingId = readUuid(params.get('bookingId'))
   const customerId = managed ? readUuid(params.get('customerId')) : user?.id
@@ -61,6 +65,13 @@ export function PaymentListPage({ managed = false }: { managed?: boolean }) {
     (managed && customerId) ||
     problem,
   )
+  const draft = useFilterDraft({
+    status: status || '',
+    bookingId: params.get('bookingId') || '',
+    customerId: managed ? params.get('customerId') || '' : '',
+    from: params.get('from') || '',
+    to: params.get('to') || '',
+  })
 
   function applyFilters(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -77,7 +88,7 @@ export function PaymentListPage({ managed = false }: { managed?: boolean }) {
 
   return (
     <div className="container page-container payments-page">
-      {managed && <ManagementNav />}
+      {managed && !workspace.admin && <ManagementNav />}
       <div className="booking-page-heading">
         <div className="page-heading">
           <p className="eyebrow">
@@ -103,13 +114,12 @@ export function PaymentListPage({ managed = false }: { managed?: boolean }) {
       </div>
       <form
         className="booking-filters record-filters"
-        key={params.toString()}
         onSubmit={applyFilters}
         aria-label="Lọc thanh toán"
       >
         <div className="form-field">
           <label htmlFor="payment-filter-status">Trạng thái</label>
-          <select id="payment-filter-status" name="status" defaultValue={status || ''}>
+          <select id="payment-filter-status" name="status" {...draft.field('status')}>
             <option value="">Tất cả trạng thái</option>
             {Object.entries(paymentStatusLabels).map(([value, label]) => (
               <option key={value} value={value}>
@@ -123,7 +133,7 @@ export function PaymentListPage({ managed = false }: { managed?: boolean }) {
           <input
             id="payment-filter-booking"
             name="bookingId"
-            defaultValue={params.get('bookingId') || ''}
+            {...draft.field('bookingId')}
             placeholder="UUID booking"
           />
         </div>
@@ -133,34 +143,30 @@ export function PaymentListPage({ managed = false }: { managed?: boolean }) {
             <input
               id="payment-filter-customer"
               name="customerId"
-              defaultValue={params.get('customerId') || ''}
+              {...draft.field('customerId')}
               placeholder="UUID khách hàng"
             />
           </div>
         )}
         <div className="form-field">
           <label htmlFor="payment-filter-from">Từ ngày</label>
-          <input
-            id="payment-filter-from"
-            type="date"
-            name="from"
-            defaultValue={params.get('from') || ''}
-          />
+          <input id="payment-filter-from" type="date" name="from" {...draft.field('from')} />
         </div>
         <div className="form-field">
           <label htmlFor="payment-filter-to">Đến hết ngày</label>
-          <input
-            id="payment-filter-to"
-            type="date"
-            name="to"
-            defaultValue={params.get('to') || ''}
-          />
+          <input id="payment-filter-to" type="date" name="to" {...draft.field('to')} />
         </div>
         <Button type="submit" variant="secondary">
           <SlidersHorizontal size={16} aria-hidden="true" /> Áp dụng
         </Button>
         {filtered && (
-          <Button variant="ghost" onClick={() => setParams({})}>
+          <Button
+            variant="ghost"
+            onClick={() => {
+              draft.clear()
+              setParams({})
+            }}
+          >
             Xóa bộ lọc
           </Button>
         )}
@@ -171,83 +177,98 @@ export function PaymentListPage({ managed = false }: { managed?: boolean }) {
           {problem}
         </p>
       )}
-      {!problem && payments.isPending && <LoadingState label="Đang tải lịch sử thanh toán…" />}
-      {!problem && payments.isError && (
-        <ErrorState error={payments.error} onRetry={() => void payments.refetch()} />
-      )}
-      {!problem && payments.isSuccess && (
-        <>
-          <p className="booking-results-count" role="status">
-            {payments.data.pagination.totalElements} thanh toán{filtered ? ' phù hợp bộ lọc' : ''}
-          </p>
-          {payments.data.items.length ? (
-            <div className="booking-list">
-              {payments.data.items.map((payment) => (
-                <article className="booking-card payment-card" key={payment.id}>
-                  <div className="booking-card-main">
-                    <PaymentStatusBadge status={payment.status} />
-                    {paymentNeedsReview(payment) && (
-                      <span className="badge payment-review">Cần kiểm tra</span>
-                    )}
-                    <h2>
-                      <Link
-                        className="record-id"
-                        to={'/payments/' + encodeURIComponent(payment.id)}
-                        state={{ from: location.pathname + location.search }}
-                      >
-                        Thanh toán {payment.id}
-                      </Link>
-                    </h2>
-                    <p className="record-id">
-                      Booking:{' '}
-                      <Link
-                        to={'/bookings/' + encodeURIComponent(payment.bookingId)}
-                        state={{ from: location.pathname + location.search }}
-                      >
-                        {payment.bookingId}
-                      </Link>
-                    </p>
-                    <p className="booking-created">
-                      Tạo lúc {formatBookingTime(payment.createdAt)}
-                    </p>
-                    {payment.settledAt && (
-                      <p className="booking-created">
-                        Ghi nhận lúc {formatBookingTime(payment.settledAt)}
-                      </p>
-                    )}
-                    {payment.refunds.length > 0 && (
-                      <p className="muted">
-                        Có {payment.refunds.length} yêu cầu hoàn tiền · Xem chi tiết để kiểm tra
-                        trạng thái
-                      </p>
-                    )}
-                  </div>
-                  <div className="booking-card-action">
-                    <strong>{formatMoney(payment.amount)}</strong>
-                    <Link
-                      className="button button-secondary"
-                      to={'/payments/' + encodeURIComponent(payment.id)}
-                      state={{ from: location.pathname + location.search }}
-                    >
-                      Xem thanh toán <ArrowRight size={16} aria-hidden="true" />
-                    </Link>
-                  </div>
-                </article>
-              ))}
-            </div>
-          ) : (
-            <EmptyState
-              title={filtered ? 'Chưa có thanh toán phù hợp' : 'Chưa có thanh toán'}
-              description="Các thanh toán sẽ xuất hiện tại đây sau khi tạo checkout. Bạn có thể thay đổi bộ lọc để tìm lại."
-            />
+      {!problem && (
+        <ResultsRegion
+          label="Kết quả thanh toán"
+          pending={payments.isPending}
+          updating={payments.isFetching && !payments.isPending}
+          previous={payments.isPlaceholderData}
+          loadingLabel="Đang tải lịch sử thanh toán…"
+        >
+          {payments.isError && (
+            <ErrorState error={payments.error} onRetry={() => void payments.refetch()} />
           )}
-          <RecordPagination
-            pagination={payments.data.pagination}
-            page={page}
-            onChange={changePage}
-            label="Phân trang thanh toán"
-          />
-        </>
+          {payments.isSuccess && (
+            <>
+              <p className="booking-results-count" role="status">
+                {payments.data.pagination.totalElements} thanh toán
+                {filtered ? ' phù hợp bộ lọc' : ''}
+              </p>
+              {payments.data.items.length ? (
+                <div className="booking-list">
+                  {payments.data.items.map((payment) => (
+                    <article className="booking-card payment-card" key={payment.id}>
+                      <div className="booking-card-main">
+                        <PaymentStatusBadge status={payment.status} />
+                        {paymentNeedsReview(payment) && (
+                          <span className="badge payment-review">Cần kiểm tra</span>
+                        )}
+                        <h2>
+                          <Link
+                            className="record-id"
+                            to={workspace.payment(payment.id)}
+                            state={{ from: location.pathname + location.search }}
+                          >
+                            Thanh toán {payment.id}
+                          </Link>
+                        </h2>
+                        <p className="record-id">
+                          Booking:{' '}
+                          <Link
+                            to={workspace.booking(payment.bookingId)}
+                            state={{ from: location.pathname + location.search }}
+                          >
+                            {payment.bookingId}
+                          </Link>
+                        </p>
+                        <p className="booking-created">
+                          Tạo lúc {formatBookingTime(payment.createdAt)}
+                        </p>
+                        {payment.settledAt && (
+                          <p className="booking-created">
+                            Ghi nhận lúc {formatBookingTime(payment.settledAt)}
+                          </p>
+                        )}
+                        {payment.refunds.length > 0 && (
+                          <p className="muted">
+                            Có {payment.refunds.length} yêu cầu hoàn tiền · Xem chi tiết để kiểm tra
+                            trạng thái
+                          </p>
+                        )}
+                      </div>
+                      <div className="booking-card-action">
+                        <strong>{formatMoney(payment.amount)}</strong>
+                        <Link
+                          className="button button-secondary"
+                          to={workspace.payment(payment.id)}
+                          state={{ from: location.pathname + location.search }}
+                        >
+                          Xem thanh toán <ArrowRight size={16} aria-hidden="true" />
+                        </Link>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              ) : (
+                <EmptyState
+                  title={filtered ? 'Chưa có thanh toán phù hợp' : 'Chưa có thanh toán'}
+                  description={
+                    workspace.admin
+                      ? 'Chưa có dữ liệu thanh toán theo phạm vi này. Thử đổi bộ lọc hoặc cập nhật danh sách.'
+                      : 'Các thanh toán sẽ xuất hiện tại đây sau khi tạo checkout. Bạn có thể thay đổi bộ lọc để tìm lại.'
+                  }
+                />
+              )}
+              <RecordPagination
+                pagination={payments.data.pagination}
+                page={payments.data.pagination.page}
+                disabled={payments.isPlaceholderData}
+                onChange={changePage}
+                label="Phân trang thanh toán"
+              />
+            </>
+          )}
+        </ResultsRegion>
       )}
     </div>
   )

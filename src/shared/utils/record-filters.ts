@@ -1,4 +1,5 @@
 import { readBookingDate } from '@/features/bookings/presentation'
+import { adminDestination } from '@/shared/auth/workspace'
 
 export function readUuid(value: string | null): string | undefined {
   return value && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
@@ -39,9 +40,13 @@ export function formFilters(form: HTMLFormElement): URLSearchParams {
 export function recordReturnPath(state: unknown, fallback: string): string {
   if (!state || typeof state !== 'object' || !('from' in state) || typeof state.from !== 'string')
     return fallback
-  return ['/bookings', '/payments', '/management/bookings', '/management/payments'].includes(
-    state.from.split('?')[0],
-  )
-    ? state.from
+  const admin = fallback.startsWith('/admin/')
+  let from = state.from
+  const [pathname, search] = from.split('?')
+  const publicLists = ['/bookings', '/payments', '/management/bookings', '/management/payments']
+  if (admin && publicLists.includes(pathname))
+    from = adminDestination(pathname, search ? '?' + search : '')
+  return (admin ? ['/admin/bookings', '/admin/payments'] : publicLists).includes(from.split('?')[0])
+    ? from
     : fallback
 }
