@@ -42,6 +42,10 @@ export function errorMessage(error: unknown): string {
         'Danh sách quyền đã thay đổi. Vui lòng bắt đầu yêu cầu OTP mới.',
       ROLE_PERMISSION_CHANGE_PENDING_NOT_FOUND:
         'Yêu cầu thay đổi quyền đã hết hạn. Vui lòng yêu cầu OTP mới.',
+      SPORT_IN_USE: 'Môn này đã có sân sử dụng. Bạn có thể đổi trạng thái sang Ngừng hoạt động.',
+      SPORT_CODE_EXISTS: 'Mã môn này đã được sử dụng.',
+      SPORT_INACTIVE: 'Môn này đã ngừng hoạt động. Vui lòng chọn môn khác.',
+      SPORT_CATALOGUE_NOT_FOUND: 'Không tìm thấy môn thể thao.',
       USER_NOT_FOUND: 'Không tìm thấy tài khoản.',
       USER_ALREADY_DISABLED: 'Tài khoản đã bị vô hiệu hóa.',
       USER_ALREADY_LOCKED: 'Tài khoản đã bị khóa.',
