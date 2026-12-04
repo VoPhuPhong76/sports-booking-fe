@@ -13,6 +13,10 @@ Backend contract: `hcyk268/sports-booking-be` main, commit `d995235`. The backen
 - `/account`: read and update your profile with `USER_UPDATE_SELF`.
 - `/account/security`: current-password verification, OTP, password change and confirmed logout-all.
 - `/admin`: administration overview and navigation.
+- `/admin/login`, `/admin/forgot-password`, `/admin/reset-password`: standalone admin sign-in and OTP recovery, without the customer header/footer or registration links.
+- `/admin/account` and `/admin/account/security`: own profile (requires `USER_READ_SELF`), password change and logout-all inside the admin layout.
+- `/admin/bookings`, `/admin/bookings/:id`, `/admin/payments`, `/admin/payments/:id`: ADMIN-only operational lists and details using the existing backend APIs and resource scopes.
+- `/admin/403` and unknown `/admin/*` paths: access-denied/not-found pages inside the admin layout.
 - `/admin/users`: user list with status filter and pagination.
 - `/admin/users/new`: create a user with selected roles; backend emails the temporary password.
 - `/admin/users/:id`: details, profile edits, role replacement, lock, unlock and disable.
@@ -20,6 +24,10 @@ Backend contract: `hcyk268/sports-booking-be` main, commit `d995235`. The backen
 - `/admin/permissions`: permission catalog with the backend `module` filter.
 
 ## Endpoint coverage
+
+ADMIN takes priority over any CUSTOMER/PROVIDER role for frontend navigation. Normal sign-in lands on `/admin`; a requested admin deep link is retained, while a customer return path is ignored. Existing `/management/*`, record-detail and own-account URLs redirect to their admin equivalents with query filters preserved. Admin lists/details link only within `/admin`, and do not expose customer checkout/rebooking actions. Sign-out, password changes and own-role permission changes return to `/admin/login`.
+
+Delegated staff keep their existing permission-based identity access. Only the actual ADMIN role grants the operational booking/payment routes. API authorization remains enforced by the backend; UI separation does not grant additional permissions.
 
 Paths are relative to `/api/v1`.
 
