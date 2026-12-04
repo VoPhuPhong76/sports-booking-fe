@@ -57,6 +57,9 @@
   min-width: 0;
 }
 .admin-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
   min-height: 72px;
   padding: 12px clamp(18px, 4vw, 56px);
   display: flex;
@@ -159,33 +162,18 @@
   white-space: nowrap;
   max-width: 240px;
 }
-@media (max-width: 780px) {
+@media (max-width: 960px) {
   .admin-workspace {
     display: block;
   }
   .admin-rail {
-    position: static;
-    height: auto;
-    gap: 12px;
-    padding: 16px;
-  }
-  .admin-rail nav {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-  }
-  .admin-rail nav a,
-  .admin-exit {
-    padding: 7px 9px;
-    font-size: 0.85rem;
-  }
-  .admin-exit {
-    align-self: flex-start;
-    margin: 0;
-    border: 0;
+    display: none;
   }
   .admin-toolbar {
     min-height: 54px;
+  }
+  .admin-toolbar .account-name {
+    max-width: 130px;
   }
   .admin-main {
     padding: 20px 14px;

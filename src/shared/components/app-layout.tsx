@@ -22,9 +22,14 @@ import { NavigationEffects } from './navigation-effects'
 import { BrandLogo } from './brand-logo'
 import { NotificationCenter } from '@/features/notifications/notification-center'
 import { PendingBookingReminder } from '@/features/bookings/components/pending-booking-reminder'
+import { useStickyHeader } from '@/shared/hooks/use-sticky-header'
+import { NavigationDrawer } from './navigation-drawer'
 
 export function AppLayout() {
   const auth = useAuth()
+  const headerRef = useStickyHeader(
+    auth.status !== 'restoring' && !auth.user?.roles.includes('ADMIN'),
+  )
   const location = useLocation()
   if (auth.status === 'restoring') return <LoadingState label="Đang khôi phục phiên…" />
   if (auth.user?.roles.includes('ADMIN')) {
@@ -112,8 +117,11 @@ export function AppLayout() {
       <a className="skip-link" href="#main-content">
         Đến nội dung chính
       </a>
-      <header className="site-header" id="dau-trang" tabIndex={-1}>
+      <header ref={headerRef} className="site-header" id="dau-trang" tabIndex={-1}>
         <div className="container header-inner">
+          <NavigationDrawer key={location.key} account={account}>
+            {navigation}
+          </NavigationDrawer>
           <Link className="brand" to="/" aria-label={env.appName + ' — Trang chủ'}>
             <BrandLogo />
             <small>TÌM SÂN, VÀO TRẬN</small>
@@ -121,7 +129,7 @@ export function AppLayout() {
           {navigation}
           <div className="header-actions">
             <NotificationCenter />
-            {account}
+            <div className="header-account-actions">{account}</div>
           </div>
         </div>
       </header>
