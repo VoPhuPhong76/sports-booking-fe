@@ -1,4 +1,5 @@
 import { session } from '@/shared/auth/session'
+import { env } from '@/shared/config/env'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ImageUploadTask, putImage, validateImage, type UploadTicket } from '../image-upload'
 
@@ -151,7 +152,7 @@ describe('shared direct image upload', () => {
     const task = new ImageUploadTask(file(), scope)
     await task.run(new AbortController().signal, vi.fn())
     await task.cancel()
-    expect(fetcher.mock.calls.at(-1)?.[0]).toBe('/api/v1/uploads/upload-id')
+    expect(fetcher.mock.calls.at(-1)?.[0]).toBe(env.apiBaseUrl + '/uploads/upload-id')
     expect(fetcher.mock.calls.at(-1)?.[1].method).toBe('DELETE')
   })
 })

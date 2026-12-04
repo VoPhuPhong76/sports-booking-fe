@@ -32,10 +32,13 @@ TypeScript strict giúp kiểm tra tĩnh, không thay runtime validation cho m�
 
 ## Auth
 
-Access token ở memory; refresh token browser ở cookie HttpOnly. Storage chia sẻ metadata, vẫn đọc legacy để migration.
+FE và BE khác subdomain: `https://sanviet.vn` gọi trực tiếp `https://api.sanviet.vn/api/v1`. Dev/preview cũng gọi API bằng URL đầy đủ, không qua Vite proxy. Backend quản lý CORS allowlist theo origin FE; ảnh API tương đối được resolve theo origin BE.
+
+Login/refresh nhận cặp access token và refresh token qua JSON theo backend hiện tại. Cặp token, user, sessionId và hạn access token được lưu ở localStorage để khôi phục và đồng bộ tab; vẫn đọc sessionStorage legacy khi chưa có shared session. Không dùng cookie transport; dữ liệu placeholder của protocol cookie cũ bị từ chối và cần đăng nhập lại.
 HTTP client đồng bộ và kiểm tra user/session identity trước gửi và retry; async callback kiểm tra lại ownership. Upload giữ identity của task.
-Web Locks chung cho login/refresh/logout. Refresh có Idempotency-Key, BE phục hồi kết quả mã hóa trong 120 giây, FE giới hạn 110 giây. Request/chờ khóa có deadline.
-Revision guard chặn response cũ; storage write failure không nhập lại snapshot cũ. Restore lỗi có nguyên nhân và nút đăng nhập lại.
+Web Locks đồng bộ login/refresh giữa các tab. Refresh POST JSON `{ refreshToken }`, không kèm Authorization, X-Auth-Transport hay Idempotency-Key; mọi API request dùng credentials=omit. Request/chờ khóa có deadline.
+Refresh token chỉ dùng một lần; backend không hỗ trợ recovery/idempotency cho refresh. FE lưu marker theo SHA-256 của token trước dispatch. Mọi lỗi sau dispatch (mất mạng, timeout, 5xx, response sai) xóa phiên và yêu cầu đăng nhập lại; không thử lại token cũ. Marker chỉ được bỏ sau khi cặp token mới lưu thành công, ngăn replay khi tab đóng hoặc storage còn snapshot cũ. Marker của refresh operation từ phiên bản FE trước cũng được kiểm tra khi migration.
+Revision guard chặn response cũ; storage write failure không nhập lại snapshot cũ. Lỗi trước dispatch do storage/Web Locks cho phép thử khôi phục lại. Logout dùng Bearer và cho phép refresh access token hết hạn trước khi thu hồi phiên; luôn xóa phiên local khi hoàn tất, nhưng không xóa login mới xuất hiện trong lúc chờ.
 Không tự gán role PROVIDER trong UI. Role đến từ backend.
 
 Không dùng dangerouslySetInnerHTML để render mô tả/nội quy sân.

@@ -29,7 +29,7 @@ Owner API cấp read grant 60 giây; shared readImage tải file không có JWT.
 Blob URL xem trước được revoke khi thay dữ liệu/unmount.
 
 Backend cần bật R2 và CORS có đúng origin frontend (mặc định http://127.0.0.1:5173).
-Vite proxy chỉ dành cho /api, không proxy file upload và không cần khóa R2 trong VITE_*.
+API được gọi trực tiếp qua subdomain BE, không qua Vite proxy. Bucket R2 cũng cần CORS riêng cho origin FE khi PUT/GET có ký sẵn; CORS backend không thay thế CORS bucket. Không cần khóa R2 trong VITE_*.
 
 ## Kiểm tra
 

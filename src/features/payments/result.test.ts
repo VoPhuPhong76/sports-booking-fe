@@ -3,6 +3,7 @@ import type { Booking } from '@/features/bookings/types'
 import { ApiError } from '@/shared/api/errors'
 import { session } from '@/shared/auth/session'
 import type { TokenResponse } from '@/shared/auth/types'
+import { env } from '@/shared/config/env'
 import { PaymentResultTimeout, readPaymentResult } from './result-query'
 import { paymentResultId, paymentResultState } from './result-state'
 import type { Payment } from './types'
@@ -202,8 +203,8 @@ describe('bounded payment and booking reads', () => {
     )
     expect(result).toEqual({ payment, booking, bookingError: null })
     expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
-      `/api/v1/payments/${paymentId}`,
-      `/api/v1/bookings/${bookingId}`,
+      `${env.apiBaseUrl}/payments/${paymentId}`,
+      `${env.apiBaseUrl}/bookings/${bookingId}`,
     ])
     expect(new Headers(fetcher.mock.calls[1][1].headers).get('Authorization')).toBe('Bearer access')
   })
@@ -231,7 +232,7 @@ describe('bounded payment and booking reads', () => {
     vi.useFakeTimers()
     let bookSignal: AbortSignal | undefined
     const fetcher = vi.fn(async (url: string, init: RequestInit) => {
-      if (url.startsWith('/api/v1/payments/')) return envelope(payment)
+      if (url.startsWith(env.apiBaseUrl + '/payments/')) return envelope(payment)
       bookSignal = init.signal as AbortSignal
       return new Promise<Response>((_resolve, reject) =>
         bookSignal?.addEventListener('abort', () => reject(bookSignal?.reason), { once: true }),
@@ -285,10 +286,12 @@ describe('bounded payment and booking reads', () => {
     expect(await result).toBeInstanceOf(PaymentResultTimeout)
     releaseRefresh(envelope({ ...tokens, accessToken: 'refreshed-access' }))
     await vi.advanceTimersByTimeAsync(1)
-    expect(fetcher.mock.calls.filter(([url]) => url.startsWith('/api/v1/payments/'))).toHaveLength(
-      1,
+    expect(
+      fetcher.mock.calls.filter(([url]) => url.startsWith(env.apiBaseUrl + '/payments/')),
+    ).toHaveLength(1)
+    expect(fetcher.mock.calls.some(([url]) => url.startsWith(env.apiBaseUrl + '/bookings/'))).toBe(
+      false,
     )
-    expect(fetcher.mock.calls.some(([url]) => url.startsWith('/api/v1/bookings/'))).toBe(false)
   })
 
   it('does not start the booking read after the account changes', async () => {

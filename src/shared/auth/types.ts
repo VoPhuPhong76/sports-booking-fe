@@ -12,8 +12,14 @@ export const userSchema = z.object({
 })
 
 export const tokenResponseSchema = z.object({
-  accessToken: z.string().min(1),
-  refreshToken: z.string().min(1),
+  accessToken: z
+    .string()
+    .min(1)
+    .refine((value) => value !== '__memory__'),
+  refreshToken: z
+    .string()
+    .min(1)
+    .refine((value) => value !== '__cookie__'),
   tokenType: z.literal('Bearer'),
   expiresIn: z.number().positive(),
   user: userSchema,

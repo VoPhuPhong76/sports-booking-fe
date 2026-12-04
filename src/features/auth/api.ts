@@ -14,7 +14,6 @@ export async function login(values: LoginValues) {
       json: values,
       auth: false,
       refresh: false,
-      headers: { 'X-Auth-Transport': 'cookie' },
     })
     const tokens = tokenResponseSchema.parse(data)
     if (!session.apply(tokens, revision, true)) throw new Error('Session changed during login.')
@@ -23,17 +22,17 @@ export async function login(values: LoginValues) {
 }
 
 export async function logout() {
-  const accessToken = session.getAccessToken()
-  session.clear()
-  if (accessToken) {
-    await runAuthOperation(() =>
-      apiRequest<void>('/auth/logout', {
-        method: 'POST',
-        auth: false,
-        refresh: false,
-        headers: { Authorization: 'Bearer ' + accessToken },
-      }),
-    )
+  session.sync()
+  const sessionId = session.getSessionId()
+  try {
+    if (session.getAccessToken() || session.getRefreshToken()) {
+      // Allow the normal 401 refresh flow before revoking the device session.
+      // Do not hold the refresh lock while making a request that may refresh.
+      await apiRequest<void>('/auth/logout', { method: 'POST' })
+    }
+  } finally {
+    session.sync()
+    if (session.getSessionId() === sessionId) session.clear()
   }
 }
 
