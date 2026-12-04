@@ -30,17 +30,30 @@ export const courtSchema = z.object({
 })
 export const courtPageSchema = pageSchema(courtSchema)
 export const sportsSchema = z.array(sportSchema)
+const scheduleSlotSchema = z.object({
+  startTime: z.string(),
+  endTime: z.string(),
+  totalPrice: money.nullable(),
+  priceConfigured: z.boolean(),
+  closed: z.boolean(),
+})
 export const scheduleSchema = z.object({
   courtId: id,
   date: z.string(),
   currency: z.string().length(3),
+  slots: z.array(scheduleSlotSchema),
+})
+export const availabilitySchema = scheduleSchema.extend({
   slots: z.array(
-    z.object({
-      startTime: z.string(),
-      endTime: z.string(),
-      totalPrice: money.nullable(),
-      priceConfigured: z.boolean(),
-      closed: z.boolean(),
-    }),
+    scheduleSlotSchema
+      .extend({
+        available: z.boolean(),
+        unavailableReason: z
+          .enum(['BOOKED', 'PENDING_PAYMENT', 'HELD', 'PAST', 'CLOSED', 'PRICE_NOT_CONFIGURED'])
+          .nullable(),
+      })
+      .refine((slot) => slot.available === (slot.unavailableReason === null), {
+        message: 'Availability must match the unavailable reason',
+      }),
   ),
 })

@@ -3,16 +3,22 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { CalendarDays, Clock3, Info } from 'lucide-react'
 import { useNavigationIntent } from '@/shared/hooks/use-navigation-intent'
 import { useCreateBooking } from '@/features/bookings/queries'
-import { getHoldOperation, recordHoldResult } from '@/features/bookings/hold-operation'
+import {
+  getHoldOperation,
+  recordHoldResult,
+  discardHoldOperation,
+} from '@/features/bookings/hold-operation'
+import { HoldRecovery } from '@/features/bookings/components/hold-recovery'
 import type { CreateBookingVariables } from '@/features/bookings/types'
 import { ApiError, errorMessage } from '@/shared/api/errors'
 import { useAuth } from '@/shared/auth/use-auth'
 import type { AuthSnapshot } from '@/shared/auth/types'
 import { Button } from '@/shared/components/button'
-import { EmptyState, ErrorState, LoadingState } from '@/shared/components/page-state'
+import { EmptyState, ErrorState } from '@/shared/components/page-state'
+import { ResultsRegion } from '@/shared/components/results-region'
 import { useNow } from '@/shared/hooks/use-now'
 import { formatMoney } from '@/shared/utils/format'
-import { useCourtSchedule } from '../queries'
+import { useCourtAvailability } from '../queries'
 import {
   bookingDate,
   MAX_BOOKING_SLOTS,
@@ -37,11 +43,16 @@ const bookingMessages: Record<string, string> = {
 export function CourtBookingPanel({ courtId }: { courtId: string }) {
   const auth = useAuth()
   return (
-    <CourtSlotPicker
-      key={courtId + ':' + (auth.user?.id || 'guest')}
-      courtId={courtId}
-      auth={auth}
-    />
+    <>
+      {auth.user?.roles.includes('CUSTOMER') && (
+        <HoldRecovery key={auth.user.id + ':' + courtId} userId={auth.user.id} courtId={courtId} />
+      )}
+      <CourtSlotPicker
+        key={courtId + ':' + (auth.user?.id || 'guest')}
+        courtId={courtId}
+        auth={auth}
+      />
+    </>
   )
 }
 
@@ -67,13 +78,13 @@ function CourtSlotPicker({ courtId, auth }: { courtId: string; auth: AuthSnapsho
   const today = bookingDate(now)
   const lockedOperation = create.isPending || uncertain ? operation : null
   const date = lockedOperation?.request.slots[0]?.date || scheduleDate(params.get('date'), today)
-  const schedule = useCourtSchedule(courtId, date)
+  const availability = useCourtAvailability(courtId, date)
   const requestedSlots = new Set(
     lockedOperation
       ? lockedOperation.request.slots.map(slotKey)
       : (params.get('slots') || '').split(','),
   )
-  const selected = (schedule.data?.slots || [])
+  const selected = (availability.data?.slots || [])
     .filter((slot) => requestedSlots.has(slotKey(slot)) && !slotUnavailableReason(slot, date, now))
     .slice(0, MAX_BOOKING_SLOTS)
   const total = selected.reduce((sum, slot) => sum + (slot.totalPrice ?? 0), 0)
@@ -83,12 +94,15 @@ function CourtSlotPicker({ courtId, auth }: { courtId: string; auth: AuthSnapsho
   function changeDate(value: string) {
     if (locked) return
     setSubmitError('')
-    setParams((previous) => {
-      const next = new URLSearchParams(previous)
-      next.set('date', scheduleDate(value, today))
-      next.delete('slots')
-      return next
-    })
+    setParams(
+      (previous) => {
+        const next = new URLSearchParams(previous)
+        next.set('date', scheduleDate(value, today))
+        next.delete('slots')
+        return next
+      },
+      { preventScrollReset: true },
+    )
   }
 
   function toggleSlot(key: string) {
@@ -105,7 +119,7 @@ function CourtSlotPicker({ courtId, auth }: { courtId: string; auth: AuthSnapsho
         else next.delete('slots')
         return next
       },
-      { replace: true },
+      { replace: true, preventScrollReset: true },
     )
   }
 
@@ -118,7 +132,7 @@ function CourtSlotPicker({ courtId, auth }: { courtId: string; auth: AuthSnapsho
     }
     if (!isCustomer) return
     const currentSlots = selected
-    if (!uncertain && (!currentSlots.length || schedule.isFetching || schedule.isError)) {
+    if (!uncertain && (!currentSlots.length || availability.isFetching || availability.isError)) {
       setSubmitError('Vui lòng chọn khung giờ còn hợp lệ trước khi đặt sân.')
       return
     }
@@ -151,7 +165,7 @@ function CourtSlotPicker({ courtId, auth }: { courtId: string; auth: AuthSnapsho
       if (terminal) {
         setOperation(null)
         setSubmitError('Lượt đặt trước đã kết thúc. Kiểm tra lịch rồi bấm Đặt sân để tạo lượt mới.')
-        void schedule.refetch()
+        void availability.refetch()
         return
       }
       navigate('/bookings/' + encodeURIComponent(booking.id))
@@ -162,6 +176,15 @@ function CourtSlotPicker({ courtId, auth }: { courtId: string; auth: AuthSnapsho
         error.status >= 500 ||
         error.code === 'IDEMPOTENCY_REQUEST_IN_PROGRESS'
       setUncertain(unknownResult && Boolean(submittedOperation))
+      if (
+        !unknownResult &&
+        submittedOperation &&
+        error instanceof ApiError &&
+        !['SESSION_CHANGED', 'AUTHENTICATION_REQUIRED'].includes(error.code)
+      ) {
+        discardHoldOperation(auth.user.id, submittedOperation)
+        setOperation(null)
+      }
       setSubmitError(
         error instanceof ApiError
           ? bookingMessages[error.code] || errorMessage(error)
@@ -181,9 +204,9 @@ function CourtSlotPicker({ courtId, auth }: { courtId: string; auth: AuthSnapsho
             next.delete('slots')
             return next
           },
-          { replace: true },
+          { replace: true, preventScrollReset: true },
         )
-        void schedule.refetch()
+        void availability.refetch()
       }
     } finally {
       submitting.current = false
@@ -221,57 +244,69 @@ function CourtSlotPicker({ courtId, auth }: { courtId: string; auth: AuthSnapsho
             </div>
             <p>Chọn tối đa {MAX_BOOKING_SLOTS} khung giờ trong ngày.</p>
           </div>
-          {schedule.isPending && <LoadingState label="Đang tải lịch sân…" />}
-          {schedule.isError && (
-            <ErrorState
-              error={schedule.error}
-              title="Chưa tải được lịch sân"
-              onRetry={() => void schedule.refetch()}
-            />
-          )}
-          {schedule.isSuccess && !schedule.data.slots.length && (
-            <EmptyState
-              title="Chưa có lịch cho ngày này"
-              description="Bạn thử chọn ngày khác để xem giờ chơi và giá sân."
-            />
-          )}
-          {schedule.isSuccess && schedule.data.slots.length > 0 && (
-            <fieldset className="booking-slot-fieldset" disabled={locked || schedule.isFetching}>
-              <legend>Khung giờ chơi</legend>
-              <div className="booking-slot-grid">
-                {schedule.data.slots.map((slot) => {
-                  const key = slotKey(slot)
-                  const chosen = selected.some((item) => slotKey(item) === key)
-                  const reason = slotUnavailableReason(slot, date, now)
-                  const atLimit = selected.length >= MAX_BOOKING_SLOTS && !chosen
-                  return (
-                    <button
-                      type="button"
-                      key={key}
-                      className="booking-slot"
-                      aria-pressed={chosen}
-                      disabled={Boolean(reason) || atLimit}
-                      onClick={() => toggleSlot(key)}
-                    >
-                      <span className="booking-slot-time">
-                        {slot.startTime.slice(0, 5)} – {slot.endTime.slice(0, 5)}
-                      </span>
-                      <span className="booking-slot-price">
-                        {reason ||
-                          (slot.totalPrice !== null ? formatMoney(slot.totalPrice) : 'Chưa có giá')}
-                      </span>
-                      <span className="booking-slot-indicator" aria-hidden="true">
-                        {chosen ? '✓' : '+'}
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
-            </fieldset>
-          )}
+          <ResultsRegion
+            label="Lịch khung giờ"
+            layout="slots"
+            pending={availability.isPending}
+            updating={availability.isFetching && !availability.isPending}
+            loadingLabel="Đang tải lịch sân…"
+          >
+            {availability.isError && (
+              <ErrorState
+                error={availability.error}
+                title="Chưa tải được lịch sân"
+                onRetry={() => void availability.refetch()}
+              />
+            )}
+            {availability.isSuccess && !availability.data.slots.length && (
+              <EmptyState
+                title="Chưa có lịch cho ngày này"
+                description="Bạn thử chọn ngày khác để xem giờ chơi và giá sân."
+              />
+            )}
+            {availability.isSuccess && availability.data.slots.length > 0 && (
+              <fieldset
+                className="booking-slot-fieldset"
+                disabled={locked || availability.isFetching}
+              >
+                <legend>Khung giờ chơi</legend>
+                <div className="booking-slot-grid">
+                  {availability.data.slots.map((slot) => {
+                    const key = slotKey(slot)
+                    const chosen = selected.some((item) => slotKey(item) === key)
+                    const reason = slotUnavailableReason(slot, date, now)
+                    const atLimit = selected.length >= MAX_BOOKING_SLOTS && !chosen
+                    return (
+                      <button
+                        type="button"
+                        key={key}
+                        className="booking-slot"
+                        aria-pressed={chosen}
+                        disabled={Boolean(reason) || atLimit}
+                        onClick={() => toggleSlot(key)}
+                      >
+                        <span className="booking-slot-time">
+                          {slot.startTime.slice(0, 5)} – {slot.endTime.slice(0, 5)}
+                        </span>
+                        <span className="booking-slot-price">
+                          {reason ||
+                            (slot.totalPrice !== null
+                              ? formatMoney(slot.totalPrice)
+                              : 'Chưa có giá')}
+                        </span>
+                        <span className="booking-slot-indicator" aria-hidden="true">
+                          {reason ? '−' : chosen ? '✓' : '+'}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </fieldset>
+            )}
+          </ResultsRegion>
           <p className="booking-availability-note">
-            <Info size={16} aria-hidden="true" /> Lịch hiển thị giờ mở cửa và giá. Khung giờ có thể
-            đã được người khác đặt; khả năng giữ chỗ được kiểm tra khi bạn đặt sân.
+            <Info size={16} aria-hidden="true" /> Lịch cập nhật trạng thái giữ chỗ và đặt sân mỗi 30
+            giây. Khung giờ được kiểm tra lại khi bạn đặt sân.
           </p>
         </div>
         <aside className="booking-summary" aria-labelledby="booking-summary-title">
@@ -316,7 +351,8 @@ function CourtSlotPicker({ courtId, auth }: { courtId: string; auth: AuthSnapsho
             className="full-width"
             busy={sending || auth.status === 'restoring'}
             disabled={
-              (!uncertain && (!selected.length || schedule.isFetching || !schedule.isSuccess)) ||
+              (!uncertain &&
+                (!selected.length || availability.isFetching || !availability.isSuccess)) ||
               Boolean(auth.user && !isCustomer)
             }
           >

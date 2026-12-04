@@ -2,6 +2,7 @@ import type { CreateBookingHoldRequest, CreateBookingVariables } from './types'
 import { ApiError } from '@/shared/api/errors'
 import { bookingsApi } from './api'
 import { withCurrentUser } from '@/shared/auth/require-user'
+import { z } from 'zod'
 
 function storageKey(userId: string, courtId: string) {
   return `sports-booking.hold:${userId}:${courtId}`
@@ -46,6 +47,58 @@ function fingerprint(request: CreateBookingHoldRequest) {
       (a.date + a.startTime + a.endTime).localeCompare(b.date + b.startTime + b.endTime),
     ),
   })
+}
+
+export function readPendingHolds(userId: string, courtId: string): CreateBookingVariables[] {
+  const requestSchema = z.object({
+    courtId: z.literal(courtId),
+    slots: z
+      .array(
+        z.object({
+          date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+          startTime: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/),
+          endTime: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/),
+        }),
+      )
+      .min(1)
+      .max(20),
+  })
+  try {
+    return Object.keys(localStorage)
+      .filter((key) => key.startsWith(storageKey(userId, courtId) + ':'))
+      .flatMap((key) => {
+        try {
+          const record = JSON.parse(localStorage.getItem(key) || 'null')
+          if (
+            record?.bookingId ||
+            typeof record?.idempotencyKey !== 'string' ||
+            !record.idempotencyKey.trim() ||
+            record.idempotencyKey.length > 100
+          )
+            return []
+          const parsed = requestSchema.safeParse(JSON.parse(record.signature))
+          if (!parsed.success || fingerprint(parsed.data) !== record.signature) return []
+          return [{ request: parsed.data, idempotencyKey: record.idempotencyKey }]
+        } catch {
+          return []
+        }
+      })
+  } catch {
+    return []
+  }
+}
+
+export function discardHoldOperation(userId: string, operation: CreateBookingVariables) {
+  const key =
+    storageKey(userId, operation.request.courtId) +
+    ':' +
+    encodeURIComponent(fingerprint(operation.request))
+  try {
+    const stored = JSON.parse(localStorage.getItem(key) || 'null')
+    if (stored?.idempotencyKey === operation.idempotencyKey) localStorage.removeItem(key)
+  } catch {
+    /* Storage may be unavailable. */
+  }
 }
 
 async function readOrCreateHoldOperation(

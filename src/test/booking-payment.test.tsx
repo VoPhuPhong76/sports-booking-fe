@@ -24,6 +24,7 @@ import {
 import type { PaymentCheckoutResponse } from '@/features/payments/types'
 import { session } from '@/shared/auth/session'
 import type { TokenResponse } from '@/shared/auth/types'
+import { env } from '@/shared/config/env'
 
 const tokens: TokenResponse = {
   accessToken: 'access-a',
@@ -131,7 +132,7 @@ describe('booking/payment HTTP contracts', () => {
     vi.stubGlobal('fetch', fetcher)
 
     expect(await bookingsApi.create(selection, 'stable-hold-key')).toEqual(booking)
-    const calls = fetcher.mock.calls.filter(([url]) => url === '/api/v1/bookings')
+    const calls = fetcher.mock.calls.filter(([url]) => url === env.apiBaseUrl + '/bookings')
     expect(calls).toHaveLength(2)
     for (const [, init] of calls) {
       expect(init.method).toBe('POST')
@@ -147,7 +148,7 @@ describe('booking/payment HTTP contracts', () => {
 
     expect(await paymentsApi.create('booking/id', 'stable-payment-key')).toEqual(checkout)
     const [url, init] = fetcher.mock.calls[0] as [string, RequestInit]
-    expect(url).toBe('/api/v1/bookings/booking%2Fid/payments')
+    expect(url).toBe(env.apiBaseUrl + '/bookings/booking%2Fid/payments')
     expect(init.body).toBe('{}')
     expect(new Headers(init.headers).get('Idempotency-Key')).toBe('stable-payment-key')
     expect(new Headers(init.headers).get('Authorization')).toBe('Bearer access-a')
@@ -202,10 +203,10 @@ describe('booking/payment HTTP contracts', () => {
     await bookingsApi.cancel('booking/id', { version: 7, reason: 'Đổi lịch' })
     await paymentsApi.resumeCheckout('payment/id')
     const [cancelUrl, cancelInit] = fetcher.mock.calls[0] as [string, RequestInit]
-    expect(cancelUrl).toBe('/api/v1/bookings/booking%2Fid/cancellations')
+    expect(cancelUrl).toBe(env.apiBaseUrl + '/bookings/booking%2Fid/cancellations')
     expect(JSON.parse(cancelInit.body as string)).toEqual({ version: 7, reason: 'Đổi lịch' })
     const [resumeUrl, resumeInit] = fetcher.mock.calls[1] as [string, RequestInit]
-    expect(resumeUrl).toBe('/api/v1/payments/payment%2Fid/checkout')
+    expect(resumeUrl).toBe(env.apiBaseUrl + '/payments/payment%2Fid/checkout')
     expect(resumeInit.method).toBe('POST')
     expect(resumeInit.body).toBeUndefined()
     expect(new Headers(resumeInit.headers).has('Idempotency-Key')).toBe(false)
@@ -357,10 +358,40 @@ describe('booking/payment query ownership and mutations', () => {
     expect(client.getQueryState(otherKey)?.isInvalidated).toBe(false)
   })
 
-  it('blocks anonymous mutations and invalidates payment eligibility after cancellation', async () => {
-    const fetcher = vi
-      .fn()
-      .mockImplementation(async () => envelope({ ...booking, status: 'CANCELLED' }))
+  it('invalidates availability for the held court without affecting other courts', async () => {
+    session.apply(tokens)
+    const ownAvailability = ['court-availability', selection.courtId, '2026-11-06']
+    const otherAvailability = ['court-availability', 'other-court', '2026-11-06']
+    client.setQueryData(ownAvailability, { slots: [] })
+    client.setQueryData(otherAvailability, { slots: [] })
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(envelope(booking)))
+    const create = renderHook(() => useCreateBooking(), { wrapper: Wrapper })
+    await act(async () => {
+      await create.result.current.mutateAsync({ request: selection, idempotencyKey: 'hold-key' })
+    })
+    expect(client.getQueryState(ownAvailability)?.isInvalidated).toBe(true)
+    expect(client.getQueryState(otherAvailability)?.isInvalidated).toBe(false)
+  })
+
+  it('blocks anonymous mutations and invalidates payment eligibility and availability after cancellation', async () => {
+    const fetcher = vi.fn().mockImplementation(async () =>
+      envelope({
+        ...booking,
+        status: 'CANCELLED',
+        slots: [
+          {
+            id: 'slot-id',
+            courtId: selection.courtId,
+            startAt: '2026-11-06T01:00:00Z',
+            endAt: '2026-11-06T02:00:00Z',
+            priceAmount: 100000,
+            currency: 'VND',
+            status: 'CANCELLED',
+            version: 1,
+          },
+        ],
+      }),
+    )
     vi.stubGlobal('fetch', fetcher)
     const create = renderHook(() => useCreateBooking(), { wrapper: Wrapper })
     await act(async () => {
@@ -374,6 +405,8 @@ describe('booking/payment query ownership and mutations', () => {
     })
     const paymentKey = paymentKeys.forBooking(tokens.user.id, booking.id)
     client.setQueryData(paymentKey, [])
+    const availabilityKey = ['court-availability', selection.courtId, '2026-11-06']
+    client.setQueryData(availabilityKey, { slots: [] })
     const cancel = renderHook(() => useCancelBooking(), { wrapper: Wrapper })
     await act(async () => {
       await cancel.result.current.mutateAsync({
@@ -382,6 +415,7 @@ describe('booking/payment query ownership and mutations', () => {
       })
     })
     expect(client.getQueryState(paymentKey)?.isInvalidated).toBe(true)
+    expect(client.getQueryState(availabilityKey)?.isInvalidated).toBe(true)
     expect(client.getQueryData(bookingKeys.detail(tokens.user.id, booking.id))).toMatchObject({
       status: 'CANCELLED',
     })

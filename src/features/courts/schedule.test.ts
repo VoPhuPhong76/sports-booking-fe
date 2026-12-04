@@ -6,6 +6,7 @@ import {
   readBookingStatus,
 } from '@/features/bookings/presentation'
 import { bookingDate, scheduleDate, slotUnavailableReason } from './schedule'
+import type { CourtSlotUnavailableReason } from './types'
 
 beforeEach(() => {
   sessionStorage.clear()
@@ -25,13 +26,15 @@ describe('court schedule and booking selection rules', () => {
     expect(readBookingStatus('UNKNOWN')).toBeUndefined()
   })
 
-  it('disables closed, unpriced and already-started slots without claiming occupancy', () => {
+  it('disables closed, unpriced and already-started slots between availability refreshes', () => {
     const slot = {
       startTime: '08:00:00',
       endTime: '09:00:00',
       totalPrice: 100000,
       priceConfigured: true,
       closed: false,
+      available: true,
+      unavailableReason: null,
     }
     expect(slotUnavailableReason(slot, '2026-11-05', Date.parse('2026-11-05T00:59:59Z'))).toBeNull()
     expect(slotUnavailableReason(slot, '2026-11-05', Date.parse('2026-11-05T01:00:00Z'))).toBe(
@@ -41,6 +44,31 @@ describe('court schedule and booking selection rules', () => {
     expect(
       slotUnavailableReason({ ...slot, totalPrice: null, priceConfigured: false }, '2026-11-05', 0),
     ).toBe('Chưa có giá')
+  })
+
+  it.each<[CourtSlotUnavailableReason, string]>([
+    ['BOOKED', 'Đã được đặt'],
+    ['PENDING_PAYMENT', 'Đang chờ thanh toán'],
+    ['HELD', 'Đang được giữ chỗ'],
+    ['PAST', 'Đã qua giờ bắt đầu'],
+    ['CLOSED', 'Đóng cửa'],
+    ['PRICE_NOT_CONFIGURED', 'Chưa có giá'],
+  ])('uses the server reason %s before local restrictions', (unavailableReason, message) => {
+    expect(
+      slotUnavailableReason(
+        {
+          startTime: '08:00:00',
+          endTime: '09:00:00',
+          totalPrice: null,
+          priceConfigured: false,
+          closed: true,
+          available: false,
+          unavailableReason,
+        },
+        '2026-11-05',
+        Date.parse('2026-11-06T00:00:00Z'),
+      ),
+    ).toBe(message)
   })
 
   it('retains an idempotency key across reloads and slot ordering, but separates accounts', async () => {
