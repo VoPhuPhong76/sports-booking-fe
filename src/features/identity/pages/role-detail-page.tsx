@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
+import { useWorkspace } from '@/shared/hooks/use-workspace'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
 import { useAuth } from '@/shared/auth/use-auth'
@@ -77,6 +78,7 @@ function RoleEditor({
   const { user } = useAuth()
   const client = useQueryClient()
   const navigate = useNavigate()
+  const workspace = useWorkspace()
   const [selected, setSelected] = useState(role.permissionCodes)
   const [filter, setFilter] = useState('')
   const [failure, setFailure] = useState('')
@@ -256,7 +258,7 @@ function RoleEditor({
                   if (user?.roles.includes(role.code)) {
                     session.clear()
                     client.clear()
-                    navigate('/login', {
+                    navigate(workspace.login, {
                       replace: true,
                       state: {
                         notice: 'Đã cập nhật quyền. Vui lòng đăng nhập lại để nhận quyền mới.',

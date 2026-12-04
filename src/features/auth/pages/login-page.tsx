@@ -10,11 +10,14 @@ import { useAuth } from '@/shared/auth/use-auth'
 import { ApiError, errorMessage } from '@/shared/api/errors'
 import { Button } from '@/shared/components/button'
 import { FormField } from '@/shared/components/form-field'
-import type { User } from '@/shared/auth/types'
-import { can, canAdmin } from '@/features/identity/access'
+import { isAdminPath, loginDestination } from '@/shared/auth/workspace'
 import { SessionRestoreState } from '../components/session-restore-state'
 import { login } from '../api'
 import { loginSchema, type LoginValues } from '../schemas'
+import { NavigationEffects } from '@/shared/components/navigation-effects'
+import { BrandLogo } from '@/shared/components/brand-logo'
+import { env } from '@/shared/config/env'
+import './admin-login.css'
 
 function safeReturnPath(state: unknown): string | undefined {
   if (
@@ -24,21 +27,18 @@ function safeReturnPath(state: unknown): string | undefined {
     typeof state.from === 'string' &&
     state.from.startsWith('/') &&
     !state.from.startsWith('//') &&
-    !state.from.startsWith('/login')
+    !state.from.startsWith('/login') &&
+    !state.from.startsWith('/admin/login')
   ) {
     return state.from
   }
   return undefined
 }
 
-function landingPath(user: User) {
-  if (user.roles.includes('ADMIN')) return '/admin'
-  return canAdmin(user) && !can(user, 'USER_READ_SELF') ? '/admin' : '/account'
-}
-
 export function Component() {
   const auth = useAuth()
   const location = useLocation()
+  const adminLogin = isAdminPath(location.pathname)
   const navigate = useNavigate()
   const navigation = useNavigation()
   const captureNavigation = useNavigationIntent()
@@ -62,7 +62,7 @@ export function Component() {
       const user = await login(values)
       if (!stillHere()) return
       queryClient.clear()
-      navigate(returnPath ?? landingPath(user), { replace: true })
+      navigate(loginDestination(user, returnPath), { replace: true })
     } catch (error) {
       if (!stillHere()) return
       setServerError(errorMessage(error))
@@ -78,71 +78,102 @@ export function Component() {
     return <SessionRestoreState unavailable={auth.status === 'restore-unavailable'} />
   if (auth.user)
     return navigation.state === 'idle' ? (
-      <Navigate to={returnPath ?? landingPath(auth.user)} replace />
+      <Navigate to={loginDestination(auth.user, returnPath)} replace />
     ) : null
 
   return (
-    <div className="container auth-page">
-      <div className="auth-story">
-        <Link to="/" className="back-link">
-          <ArrowLeft size={16} aria-hidden="true" />
-          Trang chủ
-        </Link>
-        <p className="eyebrow">HẸN NHAU TRÊN SÂN</p>
-        <h1>
-          Một trận đấu hay
-          <br />
-          bắt đầu từ đây.
-        </h1>
-        <p>Đăng nhập để xem tài khoản và tiếp tục hành trình thể thao của bạn.</p>
-        <div className="auth-decoration" aria-hidden="true">
-          <div className="court-lines">
-            <span />
+    <div
+      className={adminLogin ? 'admin-sign-in' : undefined}
+      role={adminLogin ? 'main' : undefined}
+      id={adminLogin ? 'main-content' : undefined}
+      tabIndex={adminLogin ? -1 : undefined}
+    >
+      <div className="container auth-page">
+        <div className="auth-story">
+          {adminLogin ? (
+            <Link
+              to="/admin"
+              className="admin-login-brand"
+              aria-label={env.appName + ' — Quản trị'}
+            >
+              <BrandLogo inverse />
+              <span>Quản trị</span>
+            </Link>
+          ) : (
+            <Link to="/" className="back-link">
+              <ArrowLeft size={16} aria-hidden="true" /> Trang chủ
+            </Link>
+          )}
+          <p className="eyebrow">{adminLogin ? 'KHU VỰC QUẢN TRỊ' : 'HẸN NHAU TRÊN SÂN'}</p>
+          <h1>
+            {adminLogin ? 'Vận hành hệ thống.' : 'Một trận đấu hay'}
+            <br />
+            {adminLogin ? 'Quản lý tập trung.' : 'bắt đầu từ đây.'}
+          </h1>
+          <p>
+            {adminLogin
+              ? 'Truy cập dashboard để quản lý tài khoản, lịch đặt sân và thanh toán theo quyền được cấp.'
+              : 'Đăng nhập để xem tài khoản và tiếp tục hành trình thể thao của bạn.'}
+          </p>
+          <div className="auth-decoration" aria-hidden="true">
+            <div className="court-lines">
+              <span />
+            </div>
           </div>
         </div>
-      </div>
-      <section className="auth-card" aria-labelledby="login-heading">
-        <span className="section-icon">
-          <ShieldCheck size={23} aria-hidden="true" />
-        </span>
-        <h2 id="login-heading">Chào mừng trở lại</h2>
-        <p className="muted">Đăng nhập bằng tài khoản đã xác minh email.</p>
-        {typeof location.state?.notice === 'string' && <p role="status">{location.state.notice}</p>}
-        <form onSubmit={handleSubmit(submit)} noValidate>
-          <FormField
-            icon={Mail}
-            id="email"
-            label="Email"
-            type="email"
-            autoComplete="username"
-            placeholder="ban@example.com"
-            {...register('email')}
-            error={errors.email?.message}
-          />
-          <FormField
-            icon={KeyRound}
-            id="password"
-            label="Mật khẩu"
-            type="password"
-            autoComplete="current-password"
-            {...register('password')}
-            error={errors.password?.message}
-          />
-          {serverError && (
-            <p className="auth-alert" role="alert">
-              {serverError}
-            </p>
+        <section className="auth-card" aria-labelledby="login-heading">
+          <span className="section-icon">
+            <ShieldCheck size={23} aria-hidden="true" />
+          </span>
+          <h2 id="login-heading">{adminLogin ? 'Đăng nhập quản trị' : 'Chào mừng trở lại'}</h2>
+          <p className="muted">Đăng nhập bằng tài khoản đã xác minh email.</p>
+          {typeof location.state?.notice === 'string' && (
+            <p role="status">{location.state.notice}</p>
           )}
-          <Button type="submit" busy={isSubmitting} className="full-width">
-            {isSubmitting ? 'Đang đăng nhập…' : 'Đăng nhập'}
-          </Button>
-        </form>
-        <nav className="identity-links" aria-label="Hỗ trợ đăng nhập">
-          <Link to="/register">Tạo tài khoản mới</Link>
-          <Link to="/forgot-password">Quên mật khẩu?</Link>
-          <Link to="/resend-verification">Gửi lại email kích hoạt</Link>
-        </nav>
-      </section>
+          <form onSubmit={handleSubmit(submit)} noValidate>
+            <FormField
+              icon={Mail}
+              id="email"
+              label="Email"
+              type="email"
+              autoComplete="username"
+              placeholder="ban@example.com"
+              {...register('email')}
+              error={errors.email?.message}
+            />
+            <FormField
+              icon={KeyRound}
+              id="password"
+              label="Mật khẩu"
+              type="password"
+              autoComplete="current-password"
+              {...register('password')}
+              error={errors.password?.message}
+            />
+            {serverError && (
+              <p className="auth-alert" role="alert">
+                {serverError}
+              </p>
+            )}
+            <Button type="submit" busy={isSubmitting} className="full-width">
+              {isSubmitting ? 'Đang đăng nhập…' : 'Đăng nhập'}
+            </Button>
+          </form>
+          {adminLogin && (
+            <nav className="identity-links" aria-label="Hỗ trợ đăng nhập quản trị">
+              <Link to="/admin/forgot-password">Quên mật khẩu?</Link>
+            </nav>
+          )}
+          {!adminLogin && (
+            <nav className="identity-links" aria-label="Hỗ trợ đăng nhập">
+              <Link to="/register">Tạo tài khoản mới</Link>
+              <Link to="/forgot-password">Quên mật khẩu?</Link>
+              <Link to="/resend-verification">Gửi lại email kích hoạt</Link>
+            </nav>
+          )}
+        </section>
+      </div>
+      {adminLogin && <NavigationEffects />}
     </div>
   )
 }

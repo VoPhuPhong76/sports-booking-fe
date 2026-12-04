@@ -1,7 +1,7 @@
 import { env } from '@/shared/config/env'
 import { session } from '@/shared/auth/session'
 import { tokenResponseSchema } from '@/shared/auth/types'
-import { refreshOperation } from '@/shared/auth/refresh-operation'
+import { beginRefreshAttempt } from '@/shared/auth/refresh-attempt'
 import { ApiError } from './errors'
 import type { ApiResponse } from './types'
 
@@ -57,26 +57,36 @@ async function refreshSession(): Promise<void> {
   if (refreshPromise) return refreshPromise
   const refreshToken = session.getRefreshToken()
   const userId = session.getSnapshot().user?.id
+  const sessionId = session.getSessionId()
   if (!refreshToken) throw new ApiError(401, 'AUTHENTICATION_REQUIRED', 'Vui lòng đăng nhập.')
 
   const refresh = async () => {
     session.sync()
-    if (session.getRefreshToken() !== refreshToken) {
-      if (session.getAccessToken() && (!userId || session.getSnapshot().user?.id === userId)) return
+    if (sessionId && session.getSessionId() !== sessionId) {
       throw new ApiError(401, 'SESSION_CHANGED', 'Phiên đăng nhập đã thay đổi.')
     }
-    const operation = await refreshOperation(session.getRefreshFingerprint())
-    session.sync()
     if (session.getRefreshToken() !== refreshToken) {
       if (session.getAccessToken() && (!userId || session.getSnapshot().user?.id === userId)) return
       throw new ApiError(401, 'SESSION_CHANGED', 'Phiên đăng nhập đã thay đổi.')
     }
     const revision = session.getRevision()
+    let completeAttempt: () => void
+    try {
+      completeAttempt = await beginRefreshAttempt(refreshToken)
+    } catch (error) {
+      if (error instanceof ApiError && error.code === 'AUTH_REFRESH_UNCERTAIN') {
+        session.clear(revision)
+      }
+      throw error
+    }
+    session.sync()
+    if (session.getRevision() !== revision) {
+      throw new ApiError(401, 'SESSION_CHANGED', 'Phiên đăng nhập đã thay đổi.')
+    }
     try {
       const data = await apiRequest<unknown>('/auth/refresh', {
         method: 'POST',
         json: { refreshToken },
-        headers: { 'Idempotency-Key': operation, 'X-Auth-Transport': 'cookie' },
         auth: false,
         refresh: false,
       })
@@ -84,10 +94,11 @@ async function refreshSession(): Promise<void> {
       if (!session.apply(tokens, revision)) {
         throw new ApiError(401, 'SESSION_CHANGED', 'Phiên đăng nhập đã thay đổi.')
       }
+      if (session.isPersisted()) completeAttempt()
     } catch (error) {
-      if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
-        session.clear(revision)
-      }
+      // Any failure after dispatch may have consumed the token, including a
+      // timeout, 5xx, or invalid response. Never send that token a second time.
+      session.clear(revision)
       throw error
     }
   }
@@ -147,13 +158,14 @@ async function performRequest(path: string, options: RequestOptions): Promise<Re
   const tokenUsed = authenticated ? session.getAccessToken() : null
   const userUsed = session.getSnapshot().user?.id
   const headers = new Headers(options.headers)
-  headers.set('Accept', 'application/json')
+  if (!headers.has('Accept')) headers.set('Accept', 'application/json')
   if (tokenUsed) headers.set('Authorization', 'Bearer ' + tokenUsed)
   if (options.json !== undefined) headers.set('Content-Type', 'application/json')
 
   const init: RequestInit = {
     method: options.method || 'GET',
     headers,
+    credentials: 'omit',
     body: options.json !== undefined ? JSON.stringify(options.json) : options.body,
     signal: options.signal,
   }
@@ -215,6 +227,29 @@ export async function apiBlob(path: string, options: RequestOptions = {}): Promi
   const response = await performRequest(path, options)
   if (!response.ok) throw responseError(response, await readBody(response))
   return response.blob()
+}
+
+// The stream is authenticated/refreshed like REST, but its lifetime belongs to the caller.
+export async function apiStream(path: string, signal: AbortSignal): Promise<Response> {
+  const connection = new AbortController()
+  const timer = setTimeout(
+    () => connection.abort(new DOMException('Connection timed out', 'TimeoutError')),
+    20_000,
+  )
+  try {
+    const response = await performRequest(path, {
+      headers: { Accept: 'text/event-stream' },
+      signal: AbortSignal.any([signal, connection.signal]),
+    })
+    if (!response.ok) throw responseError(response, await readBody(response))
+    if (!response.headers.get('Content-Type')?.includes('text/event-stream')) {
+      await response.body?.cancel()
+      throw new ApiError(502, 'INVALID_RESPONSE', 'Chưa kết nối được luồng thông báo.')
+    }
+    return response
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 function boundedOptions(options: RequestOptions): RequestOptions {

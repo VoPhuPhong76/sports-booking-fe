@@ -36,7 +36,7 @@ trong khi đang tạo/resume checkout, khóa mở form hủy và cập nhật tr
 
 Hủy giải phóng slot theo BE, không đồng nghĩa hủy giao dịch SePay hoặc hoàn tiền.
 Payment có thể vẫn PENDING/SUCCEEDED; FE hiển thị riêng trạng thái này và summary refund.
-Không gọi API refund/reconciliation chưa có xử lý.
+ADMIN thao tác refund/reconciliation tại màn hình thanh toán riêng; xem [booking/payment/thông báo](booking-payment-notifications.md).
 
 ## Kiểm thử
 

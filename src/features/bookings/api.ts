@@ -44,4 +44,8 @@ export const bookingsApi = {
     apiRequest<Booking>(detailPath(id) + '/cancellations', { method: 'POST', json: request }).then(
       (data) => parseResponse(bookingSchema, data),
     ),
+  complete: (id: string) =>
+    apiRequest<Booking>(detailPath(id) + '/completion', { method: 'POST' }).then((data) =>
+      parseResponse(bookingSchema, data),
+    ),
 }

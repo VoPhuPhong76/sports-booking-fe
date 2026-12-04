@@ -39,7 +39,11 @@ function ReviewRow({ item }: { item: z.infer<typeof itemSchema> }) {
       setReason('')
       setOpen(false)
     },
-    onSettled: () => client.invalidateQueries({ queryKey: ['reviews', 'admin', user?.id] }),
+    onSettled: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: ['reviews', 'admin', user?.id] }),
+        client.invalidateQueries({ queryKey: ['court-reviews', review.courtId] }),
+      ]),
   })
   return (
     <article className="content-panel identity-stack">

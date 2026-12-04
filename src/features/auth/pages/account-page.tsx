@@ -11,8 +11,10 @@ import { can, userStatusLabels } from '@/features/identity/access'
 import { updateMe } from '@/features/identity/api'
 import { profileSchema, versionSchema } from '@/features/identity/schemas'
 import { ApiError } from '@/shared/api/errors'
+import { useWorkspace } from '@/shared/hooks/use-workspace'
 
 export function Component() {
+  const workspace = useWorkspace()
   const auth = useAuth()
   const client = useQueryClient()
   const [conflict, setConflict] = useState(false)
@@ -102,7 +104,7 @@ export function Component() {
         </section>
       )}
       {notice && <p role="status">{notice}</p>}
-      <Link className="button button-secondary" to="/account/security">
+      <Link className="button button-secondary" to={workspace.security}>
         Bảo mật và phiên đăng nhập
       </Link>
     </div>

@@ -12,10 +12,11 @@ interface Props {
   scope: UploadScope
   onUploaded: (image: VerifiedImage) => Promise<void>
   disabled?: boolean
+  onBusyChange?: (busy: boolean) => void
 }
 
 /** Domain attachment is supplied by the caller, not imported from a feature. */
-export function ImageUploader({ scope, onUploaded, disabled = false }: Props) {
+export function ImageUploader({ scope, onUploaded, disabled = false, onBusyChange }: Props) {
   const [file, setFile] = useState<File>()
   const [progress, setProgress] = useState<UploadProgress>()
   const [busy, setBusy] = useState(false)
@@ -34,6 +35,11 @@ export function ImageUploader({ scope, onUploaded, disabled = false }: Props) {
       void task.current?.cancel().catch(() => undefined)
     }
   }, [])
+
+  useEffect(() => {
+    onBusyChange?.(busy)
+    return () => onBusyChange?.(false)
+  }, [busy, onBusyChange])
 
   async function upload() {
     if (!file || busy || disabled) return

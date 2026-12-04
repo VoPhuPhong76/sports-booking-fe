@@ -1,7 +1,20 @@
 import { parseResponse } from '@/shared/api/schema'
-import { sportsSchema, courtSchema, courtPageSchema, scheduleSchema } from './schemas'
+import {
+  sportsSchema,
+  courtSchema,
+  courtPageSchema,
+  scheduleSchema,
+  availabilitySchema,
+} from './schemas'
 import { apiRequest } from '@/shared/api/client'
-import type { Court, CourtFilters, CourtPage, CourtSchedule, Sport } from './types'
+import type {
+  Court,
+  CourtAvailability,
+  CourtFilters,
+  CourtPage,
+  CourtSchedule,
+  Sport,
+} from './types'
 
 function queryString(filters: CourtFilters) {
   const params = new URLSearchParams()
@@ -29,6 +42,11 @@ export const courtsApi = {
       '/courts/' + encodeURIComponent(id) + '/schedule?' + new URLSearchParams({ date }),
       { auth: false, signal },
     ).then((data) => parseResponse(scheduleSchema, data)),
+  availability: (id: string, date: string, signal?: AbortSignal) =>
+    apiRequest<CourtAvailability>(
+      '/courts/' + encodeURIComponent(id) + '/availability?' + new URLSearchParams({ date }),
+      { auth: false, signal },
+    ).then((data) => parseResponse(availabilitySchema, data)),
   owned: (page: number, signal?: AbortSignal) =>
     apiRequest<CourtPage>('/provider/courts?page=' + page + '&size=20', { signal }).then((data) =>
       parseResponse(courtPageSchema, data),

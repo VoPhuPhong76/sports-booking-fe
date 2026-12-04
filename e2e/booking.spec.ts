@@ -68,7 +68,11 @@ const slots = [
     priceConfigured: false,
     closed: false,
   },
-]
+].map((slot) => ({
+  ...slot,
+  available: !slot.closed && slot.priceConfigured,
+  unavailableReason: slot.closed ? 'CLOSED' : slot.priceConfigured ? null : 'PRICE_NOT_CONFIGURED',
+}))
 const held = {
   id: bookingId,
   bookingCode: 'BK-ANPHU-20261105',
@@ -135,7 +139,7 @@ async function mockApi(
       sessionStorage.setItem('sports-booking.refresh-token', 'test-refresh'),
     )
   const posts: { key: string | undefined; request: HoldRequest }[] = []
-  const scheduleCalls: string[] = []
+  const availabilityCalls: string[] = []
   const tokens = {
     accessToken: 'test-access',
     refreshToken: 'test-refresh',
@@ -153,10 +157,10 @@ async function mockApi(
       return route.fulfill({ json: envelope(tokens) })
     if (url.pathname === `/api/v1/courts/${courtId}`)
       return route.fulfill({ json: envelope(court) })
-    if (url.pathname === `/api/v1/courts/${courtId}/schedule`) {
+    if (url.pathname === `/api/v1/courts/${courtId}/availability`) {
       expect(request.headers().authorization).toBeUndefined()
       const date = url.searchParams.get('date') || ''
-      scheduleCalls.push(date)
+      availabilityCalls.push(date)
       const manySlots = Array.from({ length: 21 }, (_, index) => {
         const minutes = 8 * 60 + index * 30
         const time = (value: number) =>
@@ -167,6 +171,8 @@ async function mockApi(
           totalPrice: 50000,
           priceConfigured: true,
           closed: false,
+          available: true,
+          unavailableReason: null,
         }
       })
       return route.fulfill({
@@ -233,8 +239,83 @@ async function mockApi(
       json: { code: 'BOOKING_NOT_FOUND', message: 'Không tìm thấy lượt đặt sân.', status: 404 },
     })
   })
-  return { posts, scheduleCalls }
+  return { posts, availabilityCalls }
 }
+
+for (const width of [1280, 390]) {
+  test(`slot selection and date changes preserve scroll at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 })
+    await mockApi(page, { manySlots: true })
+    await page.goto(`/courts/${courtId}?date=2026-11-06`)
+    const slot = slotButton(page, '16:00')
+    await expect(slot).toBeEnabled()
+    await slot.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+    const slotScroll = await page.evaluate(() => window.scrollY)
+    expect(slotScroll).toBeGreaterThan(150)
+
+    await slot.click()
+    await expect(slot).toHaveAttribute('aria-pressed', 'true')
+    await expect(slot).toBeFocused()
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(slotScroll, 0)
+    await slot.click()
+    await expect(slot).toHaveAttribute('aria-pressed', 'false')
+    await expect(slot).toBeFocused()
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(slotScroll, 0)
+
+    const date = page.getByLabel('Ngày chơi', { exact: true })
+    // Center alignment can leave only 69px of scroll on CI with the sticky header.
+    // Start below the header so this exercises preservation from a scrolled page.
+    await date.evaluate((element) => element.scrollIntoView({ block: 'start' }))
+    await expect(date).toBeInViewport()
+    const dateScroll = await page.evaluate(() => window.scrollY)
+    expect(dateScroll).toBeGreaterThan(100)
+    await date.fill('2026-11-08')
+    await expect(slot).toBeEnabled()
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(dateScroll, 0)
+    await page.goBack()
+    await expect(date).toHaveValue('2026-11-06')
+    await expect(slot).toBeEnabled()
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(dateScroll, 0)
+
+    await page.getByRole('main').getByRole('link', { name: 'Danh sách sân', exact: true }).click()
+    await expect(page).toHaveURL('/courts')
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
+  })
+}
+
+test('changing dates reserves schedule height and prevents using the old slots while loading', async ({
+  page,
+}) => {
+  await mockApi(page, { manySlots: true })
+  let release: (() => void) | undefined
+  const pending = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(`**/api/v1/courts/${courtId}/availability?**`, async (route) => {
+    const date = new URL(route.request().url()).searchParams.get('date')
+    if (date !== '2026-11-08') return route.fallback()
+    await pending
+    return route.fulfill({ json: envelope({ courtId, date, currency: 'VND', slots }) })
+  })
+  await page.goto(`/courts/${courtId}?date=2026-11-06`)
+  await slotButton(page, '16:00').click()
+  const region = page.getByRole('region', { name: 'Lịch khung giờ', exact: true })
+  const previousHeight = (await region.boundingBox())!.height
+  const date = page.getByLabel('Ngày chơi', { exact: true })
+  await date.fill('2026-11-08')
+  await expect(region.locator('.skeleton-slots')).toBeVisible()
+  await expect(region.getByRole('button')).toHaveCount(0)
+  await expect(date).toBeFocused()
+  await expect(
+    page.getByRole('button', { name: 'Đăng nhập để đặt sân', exact: true }),
+  ).toBeDisabled()
+  expect((await region.boundingBox())!.height).toBeGreaterThanOrEqual(previousHeight)
+  await expect(page.getByText('Đã chọn 0 khung giờ', { exact: true })).toBeVisible()
+  release!()
+  await expect(slotButton(page, '08:00')).toBeEnabled()
+  await expect(region.locator('.results-skeleton')).toHaveCount(0)
+  await expect(slotButton(page, '08:00')).toHaveAttribute('aria-pressed', 'false')
+})
 
 test('selection survives login and creates a hold before opening its detail', async ({ page }) => {
   const api = await mockApi(page)
@@ -264,6 +345,79 @@ test('selection survives login and creates a hold before opening its detail', as
   })
   await page.reload()
   await expect(page.getByText(held.bookingCode, { exact: true })).toBeVisible()
+})
+
+test('availability disables occupied slots and excludes them from restored URL selections', async ({
+  page,
+}) => {
+  await mockApi(page)
+  await page.route(`**/api/v1/courts/${courtId}/availability?**`, (route) =>
+    route.fulfill({
+      json: envelope({
+        courtId,
+        date: '2026-11-06',
+        currency: 'VND',
+        slots: slots.map((slot, index) => ({
+          ...slot,
+          available: index === 3,
+          closed: false,
+          priceConfigured: true,
+          totalPrice: 100000,
+          unavailableReason: ['BOOKED', 'HELD', 'PENDING_PAYMENT', null, 'PAST'][index],
+        })),
+      }),
+    }),
+  )
+  await page.goto(`/courts/${courtId}?date=2026-11-06&slots=08:00:00-09:00:00`)
+  for (const [start, message] of [
+    ['07:00', 'Đã được đặt'],
+    ['08:00', 'Đang được giữ chỗ'],
+    ['09:00', 'Đang chờ thanh toán'],
+    ['11:00', 'Đã qua giờ bắt đầu'],
+  ]) {
+    await expect(slotButton(page, start)).toBeDisabled()
+    await expect(slotButton(page, start)).toContainText(message)
+  }
+  await expect(page.getByText('Đã chọn 0 khung giờ', { exact: true })).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: 'Đăng nhập để đặt sân', exact: true }),
+  ).toBeDisabled()
+  await slotButton(page, '10:00').click()
+  await expect(page.getByText('Đã chọn 1 khung giờ', { exact: true })).toBeVisible()
+})
+
+test('refreshing availability removes a selected slot when it becomes booked', async ({ page }) => {
+  await mockApi(page)
+  let booked = false
+  await page.route(`**/api/v1/courts/${courtId}/availability?**`, (route) =>
+    route.fulfill({
+      json: envelope({
+        courtId,
+        date: '2026-11-06',
+        currency: 'VND',
+        slots: slots.map((slot) =>
+          slot.startTime === '08:00:00' && booked
+            ? { ...slot, available: false, unavailableReason: 'BOOKED' }
+            : slot,
+        ),
+      }),
+    }),
+  )
+  await page.goto(`/courts/${courtId}?date=2026-11-06`)
+  await slotButton(page, '08:00').click()
+  await expect(page.getByText('Đã chọn 1 khung giờ', { exact: true })).toBeVisible()
+  booked = true
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event('offline'))
+    window.dispatchEvent(new Event('online'))
+  })
+  await expect(slotButton(page, '08:00')).toBeDisabled()
+  await expect(slotButton(page, '08:00')).toContainText('Đã được đặt')
+  await expect(page.getByText('Đã chọn 0 khung giờ', { exact: true })).toBeVisible()
+  await expect(page.locator('.booking-total')).toContainText('0')
+  await expect(
+    page.getByRole('button', { name: 'Đăng nhập để đặt sân', exact: true }),
+  ).toBeDisabled()
 })
 
 test('date changes reset selection, disable past/closed/unpriced slots and show empty days', async ({
@@ -311,7 +465,7 @@ test('conflicting slots clear selection and require a fresh choice', async ({ pa
   await page.getByRole('button', { name: 'Đặt sân', exact: true }).click()
   await expect(page).toHaveURL(`/bookings/${bookingId}`)
   expect(api.posts[1].key).not.toBe(api.posts[0].key)
-  expect(api.scheduleCalls.length).toBeGreaterThan(1)
+  expect(api.availabilityCalls.length).toBeGreaterThan(1)
 })
 
 test('booking list filters, pagination and browser history stay in sync', async ({ page }) => {
@@ -387,10 +541,12 @@ test('selection cannot exceed the backend limit of 20 slots', async ({ page }) =
   await expect(choices.nth(20)).toBeEnabled()
 })
 
-test('a failed schedule can be retried without losing the court page', async ({ page }) => {
+test('a failed availability request can be retried without losing the court page', async ({
+  page,
+}) => {
   await mockApi(page)
   let failing = true
-  await page.route(`**/api/v1/courts/${courtId}/schedule?**`, (route) =>
+  await page.route(`**/api/v1/courts/${courtId}/availability?**`, (route) =>
     failing
       ? route.fulfill({
           status: 503,

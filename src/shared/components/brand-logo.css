@@ -1,0 +1,40 @@
+@layer components {
+  .brand-logo {
+    display: block;
+    width: 180px;
+    height: auto;
+    flex-shrink: 0;
+  }
+  .brand-logo-inverse {
+    filter: brightness(0) invert(1);
+  }
+  .footer-brand .brand-logo {
+    width: 224px;
+  }
+  .admin-login-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .admin-login-brand > span {
+    padding-left: 16px;
+    border-left: 1px solid currentColor;
+    font-size: 0.75rem;
+  }
+  .admin-recovery-brand {
+    display: inline-block;
+    margin-bottom: 24px;
+  }
+}
+@layer responsive {
+  @media (max-width: 760px) {
+    .brand .brand-logo {
+      width: 156px;
+    }
+    .admin-login-brand {
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+  }
+}

@@ -109,6 +109,18 @@ export async function setupIdentity(
     if (path === '/auth/register') return ok(null, 201)
     if (path === '/auth/logout' || path === '/auth/logout-all')
       return route.fulfill({ status: 204 })
+    if ((path === '/bookings' || path === '/payments') && method === 'GET')
+      return ok({
+        items: [],
+        pagination: {
+          page: 0,
+          size: 1,
+          totalElements: 0,
+          totalPages: 0,
+          hasNext: false,
+          hasPrevious: false,
+        },
+      })
     if (path === '/auth/reset-password' || path === '/auth/change-password')
       return body.otp === '123456' ? ok() : fail('OTP_INVALID')
     if (path.startsWith('/auth/')) return ok()
@@ -211,5 +223,7 @@ export async function signIn(page: Page) {
   await page.getByLabel('Email', { exact: true }).fill('admin@example.com')
   await page.getByLabel('Mật khẩu', { exact: true }).fill('Password123')
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Đăng xuất', exact: true })).toBeVisible()
+  await page.goto(page.url().includes('/admin') ? '/admin/account' : '/account')
   await expect(page.getByRole('heading', { name: 'Thông tin cá nhân', exact: true })).toBeVisible()
 }

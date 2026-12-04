@@ -9,8 +9,13 @@ import { changePassword, logoutAll, requestPasswordOtp } from '../api'
 import { Confirmation } from '../components/confirmation'
 import { Button } from '@/shared/components/button'
 import { useCooldown } from '../hooks/use-cooldown'
+import { useWorkspace } from '@/shared/hooks/use-workspace'
+import { useAuth } from '@/shared/auth/use-auth'
+import { can } from '../access'
 
 export function Component() {
+  const workspace = useWorkspace()
+  const { user } = useAuth()
   const [requested, setRequested] = useState(false)
   const [confirmLogout, setConfirmLogout] = useState(false)
   const cooldown = useCooldown()
@@ -18,7 +23,7 @@ export function Component() {
   const navigate = useNavigate()
   function signedOut(notice: string) {
     client.clear()
-    navigate('/login', { replace: true, state: { notice } })
+    navigate(workspace.login, { replace: true, state: { notice } })
   }
   return (
     <AuthPanel title="Bảo mật tài khoản" publicLinks={false}>
@@ -83,7 +88,13 @@ export function Component() {
       <Button variant="secondary" onClick={() => setConfirmLogout(true)}>
         Đăng xuất tất cả thiết bị
       </Button>
-      <Link to="/account">Quay lại tài khoản</Link>
+      <Link
+        to={workspace.admin && !can(user, 'USER_READ_SELF') ? workspace.home : workspace.account}
+      >
+        {workspace.admin && !can(user, 'USER_READ_SELF')
+          ? 'Quay lại tổng quan'
+          : 'Quay lại tài khoản'}
+      </Link>
       {confirmLogout && (
         <Confirmation
           title="Đăng xuất tất cả thiết bị?"

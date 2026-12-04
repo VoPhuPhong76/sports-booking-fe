@@ -7,7 +7,7 @@ Frontend độc lập, kết nối REST API Spring Boot của repository `sports
 
 Đã tích hợp đầy đủ 26 endpoint Identity, gồm đăng ký/xác minh email, khôi phục và đổi mật khẩu qua OTP, quản lý phiên, cập nhật hồ sơ, quản trị người dùng, vai trò và quyền. Xem [tài liệu Identity](docs/identity-integration.md) để đối chiếu endpoint, quyền truy cập và cấu hình email.
 
-Khu vực quản trị nằm tại `/admin` và xuất hiện trong menu khi tài khoản có quyền quản trị tương ứng. Backend cần bản mới có migration V18 và trường `version`. Đặt `APP_FRONTEND_BASE_URL` của backend đúng địa chỉ frontend để liên kết kích hoạt email hoạt động.
+Khu vực quản trị nằm tại `/admin`, đăng nhập riêng tại `/admin/login`. Tài khoản có vai trò ADMIN luôn làm việc trong layout quản trị, kể cả khi đồng thời có CUSTOMER/PROVIDER; đăng nhập thường vào dashboard, link sâu dưới `/admin` được giữ lại. Booking, thanh toán, hồ sơ và bảo mật đều có route admin riêng; đăng xuất quay về trang đăng nhập quản trị. Nhân viên được ủy quyền vẫn chỉ thấy chức năng theo permission. Backend cần bản mới có migration V18 và trường `version`. Đặt `APP_FRONTEND_BASE_URL` của backend đúng địa chỉ frontend để liên kết kích hoạt email hoạt động.
 
 ## Chạy nhanh
 
@@ -23,8 +23,10 @@ npm run dev
 PowerShell: dùng `Set-Location G:\sports-booking-fe`, `npm.cmd` nếu policy chặn npm.ps1,
 và `Copy-Item .env.example .env.local`.
 
-Mở **http://127.0.0.1:5173**. Backend local chạy ở cổng **8080**.
+Mở **http://localhost:5173**. Backend local chạy ở cổng **8080**.
 Giữ terminal dev server mở. Code đổi sẽ tự cập nhật, không cần restart liên tục.
+`localhost` và `127.0.0.1` là hai origin khác nhau với CORS. API từ xa hiện cho phép
+`http://localhost:5173`; mở bằng `http://127.0.0.1:5173` có thể bị `403 Invalid CORS request`.
 
 `.env.local` đã được tạo trên máy ban đầu. Người clone repo cần tự copy từ example.
 
@@ -59,15 +61,16 @@ có thể xem xét framework khi yêu cầu đó xuất hiện.
 - Đăng nhập, đăng xuất, tải thông tin tài khoản.
 - Khôi phục phiên khi reload, refresh token khi gặp 401, chỉ refresh một lần cho request đồng thời.
 - Trang chủ sân mẫu liệt kê sân thuộc tài khoản; role PROVIDER.
-- Shared uploader: direct PUT R2, progress/cancel/retry; quản lý ảnh sân có quyền sở hữu.
-- Lớp dữ liệu booking/payment: types, API client và query/mutation hooks cho 10 endpoint BE đã xử lý.
+- Shared uploader: direct PUT R2/S3, progress/cancel/retry; quản lý ảnh sân và chứng từ hoàn tiền theo quyền.
+- Booking/payment: availability, khôi phục hold, checkout SePay, hủy/hoàn tất booking, đối soát và toàn bộ API refund ADMIN.
+- Thông báo: inbox, số chưa đọc, đánh dấu đọc và cập nhật SSE; đánh giá của khách sau khi hoàn tất booking và phản hồi của chủ sân.
 - Shared button, field, loading/error/empty state, layout, biến môi trường, alias `@/`.
 - CI kiểm tra formatting, lint, typecheck, test, build và browser tests.
 - PR template và hướng dẫn chia nhánh.
 
 Đây là base để phát triển tiếp, chưa phải frontend hoàn chỉnh của toàn bộ SRS.
-Chưa có giao diện đăng ký/xác minh/OTP, tìm kiếm nâng cao, chỉnh sửa thông tin sân,
-thao tác hoàn tiền/đối soát. Xem [lịch sử và quản lý](docs/payment-management.md), [hủy/tiếp tục thanh toán](docs/booking-actions.md), [kết quả/polling](docs/payment-result.md), [checkout SePay](docs/checkout-sepay.md),
+Chưa có bộ tìm kiếm nâng cao đầy đủ hoặc chỉnh sửa thông tin/lịch/giá sân.
+Xem [booking, payment và thông báo](docs/booking-payment-notifications.md), [lịch sử và quản lý](docs/payment-management.md), [hủy/tiếp tục thanh toán](docs/booking-actions.md), [kết quả/polling](docs/payment-result.md), [checkout SePay](docs/checkout-sepay.md),
 [luồng booking đã tích hợp](docs/booking-flow.md), [lớp dữ liệu](docs/booking-payment-data.md)
 và [contract BE](docs/booking-payment-contract.md).
 
@@ -97,34 +100,33 @@ docs/                  setup, architecture, workflow, research
 
 ## Biến môi trường
 
-| Biến              | Mặc định              | Ý nghĩa                         |
-| ----------------- | --------------------- | ------------------------------- |
-| VITE_APP_NAME     | Sân Việt              | Tên ứng dụng                    |
-| VITE_API_BASE_URL | /api/v1               | Base API mà trình duyệt gọi     |
-| API_PROXY_TARGET  | http://localhost:8080 | Đích backend cho proxy Vite dev |
+| Biến              | Mặc định                      | Ý nghĩa                              |
+| ----------------- | ----------------------------- | ------------------------------------ |
+| VITE_APP_NAME     | Sân Việt                      | Tên ứng dụng                         |
+| VITE_API_BASE_URL | https://api.sanviet.vn/api/v1 | URL API mà trình duyệt gọi trực tiếp |
 
-Local: browser gọi `/api/v1` cùng origin; Vite chuyển tiếp đến Spring Boot.
-Không cần sửa SecurityConfig/CORS của backend để dùng dev proxy.
-`API_PROXY_TARGET` chỉ tồn tại trong cấu hình dev server, không đưa vào client bundle.
+FE production ở `https://sanviet.vn`, BE ở `https://api.sanviet.vn`. Vite không proxy API;
+browser gọi BE khác origin cả khi dev, preview và production. Không còn dùng `API_PROXY_TARGET`.
+Để dùng BE local, đặt `VITE_API_BASE_URL=http://localhost:8080/api/v1` trong `.env.local`.
 
 Các biến `VITE_*` là dữ liệu public trong bundle. Không đặt secret, JWT key hoặc
 mật khẩu tài khoản vào đó. Không commit `.env.local`.
-Đổi env cần restart dev server.
+Đổi env cần restart dev server; production phải build lại. `.env.local` và biến môi trường
+của CI/hosting có thể ghi đè `.env`, nên kiểm tra các nơi này nếu API vẫn trỏ đích cũ.
 
-Production: `dist/` là static assets. Cần cấu hình máy chủ fallback về index.html cho
-route SPA và reverse proxy `/api` tới backend, hoặc đặt VITE_API_BASE_URL là URL
-backend HTTPS và cấu hình CORS backend chỉ cho origin cần thiết. Vite dev proxy không
-được đóng gói vào dist. Xem `docs/setup.md`.
+Production: `dist/` là static assets. Hosting FE chỉ cần TLS và fallback về index.html cho
+route SPA; hosting BE tự xử lý `/api/v1` trên subdomain API. Backend phải có
+`APP_CORS_ALLOWED_ORIGINS=https://sanviet.vn` và `APP_FRONTEND_BASE_URL=https://sanviet.vn`.
+CORS ở backend, không cấu hình `server.cors` trên Vite để thay thế. Xem `docs/setup.md`.
 
 ## Phiên đăng nhập
 
-- Browser gửi `X-Auth-Transport: cookie`: refresh token ở cookie HttpOnly, SameSite=Lax, Secure ngoài loopback; access token chỉ ở memory. Cookie phiên không đặt Max-Age khi đăng nhập.
-- localStorage chỉ giữ metadata user/sessionId/cookieVersion trong protocol cookie. Token legacy được đọc để migration; sau login/refresh với BE mới, token thật được bỏ khỏi storage.
-- Web Locks tuần tự hóa login/refresh/logout. Cần HTTPS (localhost được phép) và trình duyệt hỗ trợ Web Locks. Request có deadline 20 giây, chờ khóa tối đa 30 giây.
-- Refresh có Idempotency-Key lưu trước khi gửi. BE lưu kết quả mã hóa, phục hồi trong 120 giây; FE giới hạn retry operation 110 giây. Quá cửa sổ này yêu cầu đăng nhập lại, không replay token cũ gây thu hồi mọi phiên.
-- Logout xóa trạng thái/cache và cookie khi endpoint hoàn tất. Metadata không phải bằng chứng xác thực; backend quyết định quyền.
-- Triển khai/restart BE mới trước FE. Production dùng HTTPS và reverse proxy cùng origin `/api/v1`, giữ đúng Host/scheme. Không trộn localhost với 127.0.0.1.
-- API legacy vẫn trả JSON token cho client không chọn cookie transport. Không log token hoặc đặt token trong URL.
+- Backend hiện tại trả access token và refresh token qua JSON. FE lưu cặp token, user, sessionId và hạn access token ở localStorage để đồng bộ tab và khôi phục phiên; còn đọc sessionStorage legacy khi chưa có shared session.
+- API bảo vệ gửi `Authorization: Bearer <accessToken>`. Refresh gửi JSON `{ refreshToken }`, không gửi Authorization, X-Auth-Transport hoặc Idempotency-Key. Fetch dùng `credentials: 'omit'` theo CORS backend; không dùng cookie auth.
+- Web Locks tuần tự hóa login/refresh giữa các tab. Cần HTTPS (localhost được phép) và trình duyệt hỗ trợ Web Locks. Request có deadline 20 giây, chờ khóa tối đa 30 giây.
+- Refresh token dùng một lần. Backend không có recovery/idempotency cho refresh: mọi lỗi sau dispatch yêu cầu đăng nhập lại, kể cả timeout, 5xx hoặc phản hồi sai. Marker fingerprint lưu trước dispatch ngăn gửi lại token đã dùng sau mất phản hồi hoặc đóng tab. Chỉ lỗi trước dispatch do storage/Web Locks mới cho phép thử khôi phục lại.
+- Logout thu hồi phiên thiết bị qua Bearer, có thể refresh nếu access token hết hạn, rồi xóa trạng thái/cache local kể cả khi server lỗi. Backend quyết định quyền; không log token hoặc đặt token trong URL.
+- Không cần bổ sung cookie/recovery vào backend để dùng FE này. Phiên lưu bằng placeholder `__cookie__`/`__memory__` từ bản FE cũ cần đăng nhập lại.
 
 Không có tài khoản thử hoặc mật khẩu được ghi vào source. Dùng tài khoản đã tạo ở backend.
 
@@ -138,7 +140,7 @@ npm run test:e2e
 
 `check` = format check + lint + TypeScript + unit/component tests + production build.
 E2E dùng API mock theo contract để CI không cần backend/database và không thay dữ liệu thật.
-Kết nối proxy và đăng nhập thật cần kiểm tra riêng với backend local.
+Kết nối trực tiếp và CORS thực cần kiểm tra riêng với backend đã triển khai.
 
 ```bash
 npm run format
@@ -148,8 +150,8 @@ npm run build
 npm run preview
 ```
 
-`npm run preview` chỉ xem dist; không có dev proxy. Cần cấu hình API như production
-hoặc dùng dev server khi muốn thử backend local.
+`npm run preview` dùng API URL đã đóng vào dist. Khi preview local, backend cần cho phép
+origin `http://127.0.0.1:5174` hoặc `http://localhost:5174` tương ứng.
 
 ## Git và PR
 

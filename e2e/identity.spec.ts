@@ -167,7 +167,7 @@ test('logout-all requires confirmation and clears the session on success', async
 test('admin creates, edits, assigns roles, locks, unlocks and disables users', async ({ page }) => {
   const state = await setupIdentity(page)
   await signIn(page)
-  await page.getByRole('link', { name: 'Quản trị', exact: true }).click()
+  await page.getByRole('link', { name: 'Tổng quan', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Quản trị hệ thống', exact: true })).toBeVisible()
   await page.goto('/admin/users/new')
   await page.getByLabel('Email', { exact: true }).fill('created@example.com')
@@ -352,7 +352,12 @@ test('permissions filter is sent to backend and admin mobile layout fits', async
   await page.getByLabel('Nhóm chức năng', { exact: true }).fill('ROLE')
   await page.getByRole('button', { name: 'Lọc quyền', exact: true }).click()
   await expect(page.getByRole('cell', { name: 'ROLE_READ', exact: true }).first()).toBeVisible()
-  expect(state.calls.filter((c) => c.path === '/permissions').at(-1)?.query).toBe('?module=ROLE')
+  await expect
+    .poll(() => state.calls.filter((c) => c.path === '/permissions').at(-1)?.query)
+    .toBe('?module=ROLE')
+  await expect(
+    page.getByRole('region', { name: 'Danh sách quyền', exact: true }).locator('[aria-busy]'),
+  ).toHaveAttribute('aria-busy', 'false')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   await page.goto('/admin/users')
   await expect(page.getByRole('cell', { name: 'Khách thử nghiệm', exact: true })).toBeVisible()

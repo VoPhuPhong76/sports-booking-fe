@@ -9,8 +9,9 @@ import type { CreatePaymentVariables, PaymentFilters } from './types'
 
 export function usePayments(filters: PaymentFilters = {}, enabled = true) {
   const auth = useAuth()
-  return useQuery({
+  return useQuery<Awaited<ReturnType<typeof paymentsApi.list>>>({
     queryKey: paymentKeys.list(auth.user?.id, filters),
+    placeholderData: (data, query) => (query?.queryKey[1] === auth.user?.id ? data : undefined),
     queryFn: ({ signal }) =>
       withCurrentUser(auth.user?.id, () => paymentsApi.list(filters, signal)),
     enabled:

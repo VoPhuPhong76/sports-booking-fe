@@ -4,9 +4,6 @@ const apiBaseSchema = z
   .string()
   .min(1)
   .refine((value) => {
-    if (value.startsWith('/') && !value.startsWith('//')) {
-      return !value.includes('?') && !value.includes('#')
-    }
     try {
       const url = new URL(value)
       return (
@@ -19,7 +16,7 @@ const apiBaseSchema = z
     } catch {
       return false
     }
-  }, 'VITE_API_BASE_URL phải là đường dẫn cùng origin hoặc URL HTTP/HTTPS hợp lệ.')
+  }, 'VITE_API_BASE_URL phải là URL HTTP/HTTPS đầy đủ của backend, ví dụ https://api.sanviet.vn/api/v1.')
 
 export const env = {
   appName: z
@@ -27,6 +24,6 @@ export const env = {
     .min(1)
     .parse(import.meta.env.VITE_APP_NAME || 'Sân Việt'),
   apiBaseUrl: apiBaseSchema
-    .parse(import.meta.env.VITE_API_BASE_URL || '/api/v1')
+    .parse(import.meta.env.VITE_API_BASE_URL || 'https://api.sanviet.vn/api/v1')
     .replace(/\/$/, ''),
 }

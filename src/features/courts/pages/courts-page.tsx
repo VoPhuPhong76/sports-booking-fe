@@ -1,17 +1,23 @@
 import type { FormEvent } from 'react'
 import { CourtRecommendations } from '@/features/recommendations/court-recommendations'
-import { useSearchParams } from 'react-router'
+import { useFilterDraft, useFilterParams } from '@/shared/hooks/use-filter-params'
 import { MapPin, Search } from 'lucide-react'
 import { useCourts, useSports } from '../queries'
 import { CourtCard } from '../components/court-card'
 import { SportPicker } from '@/features/courts/components/sport-picker'
 import { FinderField } from '@/shared/components/finder-field'
 import { Button } from '@/shared/components/button'
-import { EmptyState, ErrorState, LoadingState } from '@/shared/components/page-state'
+import { EmptyState, ErrorState } from '@/shared/components/page-state'
+import { ResultsRegion } from '@/shared/components/results-region'
 import { readPage } from '@/shared/utils/format'
 
 export function Component() {
-  const [params, setParams] = useSearchParams()
+  const [params, setParams] = useFilterParams()
+  const draft = useFilterDraft({
+    keyword: params.get('keyword') || '',
+    city: params.get('city') || '',
+    sportId: params.get('sportId') || '',
+  })
   const page = readPage(params.get('page'))
   const sports = useSports()
   const courts = useCourts({
@@ -38,10 +44,6 @@ export function Component() {
     const next = new URLSearchParams(params)
     next.set('page', String(nextPage))
     setParams(next)
-    window.scrollTo({
-      top: 0,
-      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-    })
   }
   return (
     <div className="container page-container">
@@ -50,12 +52,12 @@ export function Component() {
         <h1>Tìm nơi cho trận đấu tiếp theo.</h1>
         <p className="muted">Chọn môn yêu thích và khu vực thuận tiện cho bạn.</p>
       </div>
-      <form key={params.toString()} className="filter-bar" onSubmit={search} role="search">
+      <form className="filter-bar" onSubmit={search} role="search">
         <FinderField id="court-keyword" label="Tên sân hoặc từ khóa" icon={Search}>
           <input
             id="court-keyword"
             name="keyword"
-            defaultValue={params.get('keyword') || ''}
+            {...draft.field('keyword')}
             placeholder="Nhập từ khóa"
           />
         </FinderField>
@@ -63,14 +65,14 @@ export function Component() {
           <input
             id="court-city"
             name="city"
-            defaultValue={params.get('city') || ''}
+            {...draft.field('city')}
             placeholder="Tất cả khu vực"
           />
         </FinderField>
         <SportPicker
           id="court-sport"
           sports={sports.data}
-          defaultValue={params.get('sportId') || ''}
+          {...draft.field('sportId')}
           allLabel="Tất cả môn"
         />
         <Button type="submit">
@@ -84,63 +86,75 @@ export function Component() {
         </p>
       )}
       <CourtRecommendations city={params.get('city') || ''} sportId={params.get('sportId') || ''} />
-      {courts.isPending && <LoadingState label="Đang tìm sân phù hợp…" />}
-      {courts.isError && (
-        <ErrorState
-          error={courts.error}
-          onRetry={() => {
-            void courts.refetch()
-          }}
-        />
-      )}
-      {courts.data && (
-        <>
-          <div className="result-heading">
-            <p>
-              <strong>{courts.data.pagination.totalElements}</strong> sân phù hợp
-            </p>
-            <span>Sắp xếp theo tên sân</span>
-          </div>
-          {courts.data.items.length ? (
-            <div className="court-grid">
-              {courts.data.items.map((court) => (
-                <CourtCard key={court.id} court={court} />
-              ))}
+      <ResultsRegion
+        label="Kết quả tìm sân"
+        layout="courts"
+        pending={courts.isPending}
+        updating={courts.isFetching && !courts.isPending}
+        previous={courts.isPlaceholderData}
+        loadingLabel="Đang tìm sân phù hợp…"
+      >
+        {courts.isError && (
+          <ErrorState
+            error={courts.error}
+            onRetry={() => {
+              void courts.refetch()
+            }}
+          />
+        )}
+        {courts.data && (
+          <>
+            <div className="result-heading">
+              <p>
+                <strong>{courts.data.pagination.totalElements}</strong> sân phù hợp
+              </p>
+              <span>Sắp xếp theo tên sân</span>
             </div>
-          ) : (
-            <EmptyState
-              title="Chưa tìm thấy sân phù hợp"
-              description="Thử đổi từ khóa, môn thể thao hoặc khu vực tìm kiếm."
-            />
-          )}
-          {courts.data.pagination.totalPages > 1 && (
-            <nav aria-label="Phân trang danh sách sân" className="pagination">
+            {courts.data.items.length ? (
+              <div className="court-grid">
+                {courts.data.items.map((court) => (
+                  <CourtCard key={court.id} court={court} />
+                ))}
+              </div>
+            ) : (
+              <EmptyState
+                title="Chưa tìm thấy sân phù hợp"
+                description="Thử đổi từ khóa, môn thể thao hoặc khu vực tìm kiếm."
+              />
+            )}
+            {courts.data.pagination.totalPages > 1 && (
+              <nav aria-label="Phân trang danh sách sân" className="pagination">
+                <Button
+                  variant="secondary"
+                  disabled={courts.isPlaceholderData || !courts.data.pagination.hasPrevious}
+                  onClick={() => changePage(page - 1)}
+                >
+                  Trang trước
+                </Button>
+                <span>
+                  Trang {courts.data.pagination.page + 1} / {courts.data.pagination.totalPages}
+                </span>
+                <Button
+                  variant="secondary"
+                  disabled={courts.isPlaceholderData || !courts.data.pagination.hasNext}
+                  onClick={() => changePage(page + 1)}
+                >
+                  Trang sau
+                </Button>
+              </nav>
+            )}
+            {courts.data.pagination.totalElements > 0 && courts.data.items.length === 0 && (
               <Button
                 variant="secondary"
-                disabled={!courts.data.pagination.hasPrevious}
-                onClick={() => changePage(page - 1)}
+                disabled={courts.isPlaceholderData}
+                onClick={() => changePage(0)}
               >
-                Trang trước
+                Về trang đầu
               </Button>
-              <span>
-                Trang {page + 1} / {courts.data.pagination.totalPages}
-              </span>
-              <Button
-                variant="secondary"
-                disabled={!courts.data.pagination.hasNext}
-                onClick={() => changePage(page + 1)}
-              >
-                Trang sau
-              </Button>
-            </nav>
-          )}
-          {courts.data.pagination.totalElements > 0 && courts.data.items.length === 0 && (
-            <Button variant="secondary" onClick={() => changePage(0)}>
-              Về trang đầu
-            </Button>
-          )}
-        </>
-      )}
+            )}
+          </>
+        )}
+      </ResultsRegion>
     </div>
   )
 }

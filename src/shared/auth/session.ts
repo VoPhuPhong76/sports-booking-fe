@@ -46,7 +46,6 @@ let snapshot: AuthSnapshot = { status: refreshToken ? 'restoring' : 'anonymous',
 // Reuse a live JSON access token instead of rotating the shared refresh token on tab startup.
 if (
   storedTokens &&
-  storedTokens.refreshToken !== '__cookie__' &&
   storedTokens.accessExpiresAt !== undefined &&
   storedTokens.accessExpiresAt > Date.now()
 ) {
@@ -59,11 +58,9 @@ function emit() {
 }
 function persist(tokens: TokenResponse | null) {
   const next = JSON.stringify(
-    tokens?.refreshToken === '__cookie__'
-      ? { ...tokens, accessToken: '__memory__', cookieVersion: crypto.randomUUID(), sessionId }
-      : tokens
-        ? { ...tokens, sessionId, accessExpiresAt: Date.now() + tokens.expiresIn * 1_000 }
-        : null,
+    tokens
+      ? { ...tokens, sessionId, accessExpiresAt: Date.now() + tokens.expiresIn * 1_000 }
+      : null,
   )
   try {
     window.localStorage.setItem(STORAGE_KEY, next)
@@ -94,12 +91,7 @@ function sync() {
   storedValue = value
   const tokens = parseTokens(value)
   const nextSessionId = storedSessionId(value)
-  const cookie = tokens?.refreshToken === '__cookie__'
-  accessToken = cookie
-    ? sessionId === nextSessionId && snapshot.user?.id === tokens.user.id
-      ? accessToken
-      : null
-    : tokens?.accessToken || null
+  accessToken = tokens?.accessToken || null
   sessionId = nextSessionId
   refreshToken = tokens?.refreshToken || null
   snapshot = tokens
@@ -126,14 +118,7 @@ export const session = {
   getServerSnapshot: () => serverSnapshot,
   getAccessToken: () => accessToken,
   getRefreshToken: () => refreshToken,
-  getRefreshFingerprint: () => {
-    if (refreshToken !== '__cookie__') return refreshToken || ''
-    try {
-      return '__cookie__:' + JSON.parse(storedValue || '{}').cookieVersion
-    } catch {
-      return '__cookie__'
-    }
-  },
+  isPersisted: () => parseTokens(readStorage())?.refreshToken === refreshToken,
   getRevision: () => revision,
   getSessionId: () => sessionId,
   setRestoreStatus(

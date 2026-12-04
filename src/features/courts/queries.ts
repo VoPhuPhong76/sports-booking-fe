@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { courtsApi } from './api'
 import type { CourtFilters } from './types'
 
@@ -9,6 +9,7 @@ export function useCourts(filters: CourtFilters) {
   return useQuery({
     queryKey: ['courts', filters],
     queryFn: ({ signal }) => courtsApi.list(filters, signal),
+    placeholderData: keepPreviousData,
   })
 }
 export function useCourt(id: string) {
@@ -25,5 +26,15 @@ export function useCourtSchedule(id: string, date: string) {
     queryFn: ({ signal }) => courtsApi.schedule(id, date, signal),
     enabled: Boolean(id && date),
     staleTime: 0,
+  })
+}
+
+export function useCourtAvailability(id: string, date: string) {
+  return useQuery({
+    queryKey: ['court-availability', id, date],
+    queryFn: ({ signal }) => courtsApi.availability(id, date, signal),
+    enabled: Boolean(id && date),
+    staleTime: 0,
+    refetchInterval: 30_000,
   })
 }

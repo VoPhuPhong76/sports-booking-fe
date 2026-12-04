@@ -43,10 +43,6 @@
     line-height: 1.3;
     letter-spacing: -0.055em;
   }
-  .footer-brand img {
-    border-radius: 13px;
-    outline: 1px solid #b2d7a94d;
-  }
   .footer-identity p {
     max-width: 34ch;
     margin-top: 15px;

@@ -51,3 +51,15 @@ export interface CourtSchedule {
   currency: string
   slots: CourtScheduleSlot[]
 }
+
+export type CourtSlotUnavailableReason =
+  'BOOKED' | 'PENDING_PAYMENT' | 'HELD' | 'PAST' | 'CLOSED' | 'PRICE_NOT_CONFIGURED'
+
+export interface CourtAvailabilitySlot extends CourtScheduleSlot {
+  available: boolean
+  unavailableReason: CourtSlotUnavailableReason | null
+}
+
+export interface CourtAvailability extends CourtSchedule {
+  slots: CourtAvailabilitySlot[]
+}

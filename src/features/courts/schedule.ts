@@ -1,6 +1,15 @@
-import type { CourtScheduleSlot } from './types'
+import type { CourtAvailabilitySlot, CourtScheduleSlot, CourtSlotUnavailableReason } from './types'
 
 export const MAX_BOOKING_SLOTS = 20
+
+const unavailableMessages: Record<CourtSlotUnavailableReason, string> = {
+  BOOKED: 'Đã được đặt',
+  PENDING_PAYMENT: 'Đang chờ thanh toán',
+  HELD: 'Đang được giữ chỗ',
+  PAST: 'Đã qua giờ bắt đầu',
+  CLOSED: 'Đóng cửa',
+  PRICE_NOT_CONFIGURED: 'Chưa có giá',
+}
 
 // Match the backend's default BOOKING_ZONE_ID, regardless of the browser's timezone.
 export function bookingDate(now: number = Date.now()): string {
@@ -27,13 +36,15 @@ export function slotKey(slot: Pick<CourtScheduleSlot, 'startTime' | 'endTime'>):
 }
 
 export function slotUnavailableReason(
-  slot: CourtScheduleSlot,
+  slot: CourtAvailabilitySlot,
   date: string,
   now: number,
 ): string | null {
-  if (slot.closed) return 'Đóng cửa'
-  if (!slot.priceConfigured || slot.totalPrice === null) return 'Chưa có giá'
+  if (slot.unavailableReason) return unavailableMessages[slot.unavailableReason]
+  if (!slot.available) return 'Không thể đặt'
   const start = Date.parse(`${date}T${slot.startTime}+07:00`)
   if (!Number.isFinite(start) || start <= now) return 'Đã qua giờ bắt đầu'
+  if (slot.closed) return 'Đóng cửa'
+  if (!slot.priceConfigured || slot.totalPrice === null) return 'Chưa có giá'
   return null
 }

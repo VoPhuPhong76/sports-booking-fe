@@ -1,19 +1,21 @@
 # Contract và luồng booking/payment
 
-Rà soát ngày 05/11/2026 từ source local `sports-booking-be` và `sports-booking-fe`.
+Cập nhật ngày 04/12/2026 từ source local `sports-booking-be` và `sports-booking-fe`.
 Đây là phân tích tĩnh controller, DTO, service, domain và cấu hình; chưa gọi BE hoặc chạy giao dịch SePay.
 Code thực thi được ưu tiên khi tài liệu API khác code. Phần tích hợp FE đã có lớp dữ liệu
 và luồng chọn lịch/danh sách/chi tiết; xem [booking-flow.md](booking-flow.md).
 
 ## 1. Phạm vi thực tế
 
-| Nhóm           | Đã có xử lý                                                                                                                 | Chưa có xử lý HTTP                                               |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| Booking        | Tạo hold, danh sách của tôi, danh sách quản lý, chi tiết, hủy: 5 endpoint                                                   | Chưa thấy endpoint/worker gọi hoàn tất booking thành `COMPLETED` |
-| Payment cho FE | Tạo checkout, đọc theo booking, danh sách, chi tiết, resume: 5 endpoint                                                     | Reconciliation: 1 handler trả `null`                             |
-| SePay          | Nhận IPN, lưu inbox, worker xử lý và xác nhận booking                                                                       | Chưa có SePay query/cancel client hoàn chỉnh trong luồng đã đọc  |
-| Refund         | Domain/DTO đã có                                                                                                            | Cả 7 handler refund đều trả `null`                               |
-| FE             | Auth, đọc sân/ảnh, lớp dữ liệu booking/payment, chọn lịch/tạo hold, danh sách/chi tiết booking, checkout và kết quả/polling | Chưa có lịch sử payment riêng hoặc quản trị booking              |
+| Nhóm           | Backend và frontend đã tích hợp                                                        |
+| -------------- | -------------------------------------------------------------------------------------- |
+| Booking        | Availability, tạo hold, danh sách cá nhân/quản lý, chi tiết, hủy và hoàn tất booking   |
+| Payment cho FE | Tạo/resume checkout, đọc theo booking, danh sách, chi tiết và đối soát ADMIN           |
+| SePay          | Backend nhận IPN, inbox worker settlement; frontend gửi form ký số và kiểm tra kết quả |
+| Refund         | Bảy API ADMIN đã có service thực thi; UI tạo, tra cứu, xử lý, hoàn tất, từ chối và hủy |
+| Hỗ trợ         | Đánh giá sau booking hoàn tất, inbox/count/read/read-all và SSE thông báo              |
+
+Chi tiết UI, quyền, retry và chứng từ: [booking-payment-notifications.md](booking-payment-notifications.md).
 
 ## 2. Quy ước contract chung
 
@@ -89,7 +91,7 @@ Nguồn: [BookingAccessPolicy](../../sports-booking-be/src/main/java/dev/booking
 
 ## 4. API lịch sân phục vụ bước chọn slot
 
-### GET `/courts/{id}/schedule?date=YYYY-MM-DD`
+### GET `/courts/{id}/availability?date=YYYY-MM-DD`
 
 Public, không cần đăng nhập. `id` là UUID, `date` bắt buộc. Success `200`, `data`:
 
@@ -104,7 +106,9 @@ Public, không cần đăng nhập. `id` là UUID, `date` bắt buộc. Success 
       "endTime": "09:00:00",
       "totalPrice": 100000,
       "priceConfigured": true,
-      "closed": false
+      "closed": false,
+      "available": true,
+      "unavailableReason": null
     }
   ]
 }
@@ -112,11 +116,17 @@ Public, không cần đăng nhập. `id` là UUID, `date` bắt buộc. Success 
 
 Chỉ sân ACTIVE được đọc; sân không tồn tại/không ACTIVE trả `404 COURT_NOT_FOUND`. Không có giờ mở cửa phù hợp có thể nhận `slots: []`.
 
-FE có thể cho chọn slot có giá, không đóng cửa và còn ở tương lai. API này **không kiểm tra slot đã bị giữ/đặt**. `closed: false` không đồng nghĩa còn chỗ. `GET /courts/search` cũng không kiểm tra booking conflict. Quyết định còn chỗ nằm ở `POST /bookings`; phải xử lý `409 BOOKING_SLOT_UNAVAILABLE`.
+FE chỉ cho chọn slot có `available: true`, có giá, không đóng cửa và còn ở tương lai.
+`unavailableReason` gồm `BOOKED`, `PENDING_PAYMENT`, `HELD`, `PAST`, `CLOSED`,
+`PRICE_NOT_CONFIGURED`; slot có thể bị chiếm dù `closed: false`. Lý do từ BE được ưu tiên
+để giữ đúng thứ tự occupancy: `BOOKED` → `PENDING_PAYMENT` → `HELD`.
+UI tải lại availability mỗi 30 giây và sau conflict. Availability là snapshot;
+`POST /bookings` vẫn kiểm tra lại và có thể trả `409 BOOKING_SLOT_UNAVAILABLE`.
+Endpoint `/courts/{id}/schedule` vẫn chỉ mô tả giờ mở cửa, giá và đóng cửa, không kiểm tra occupancy.
 
 Các slot chọn phải khớp từng slot cấu hình; nếu lịch có 08–09 và 09–10, gửi hai slot riêng, không tự gộp thành 08–10.
 
-Nguồn: [CourtScheduleController](../../sports-booking-be/src/main/java/dev/booking/sports/court/api/controller/CourtScheduleController.java), [CourtScheduleService](../../sports-booking-be/src/main/java/dev/booking/sports/court/application/CourtScheduleService.java), [CourtSearchController](../../sports-booking-be/src/main/java/dev/booking/sports/court/api/controller/CourtSearchController.java).
+Nguồn: [Booking API](../../sports-booking-be/docs/api/modules/booking-api.md), [CourtAvailabilityController](../../sports-booking-be/src/main/java/dev/booking/sports/booking/api/controller/CourtAvailabilityController.java), [CourtAvailabilityService](../../sports-booking-be/src/main/java/dev/booking/sports/booking/application/CourtAvailabilityService.java).
 
 ## 5. Booking: contract từng endpoint
 
@@ -143,13 +153,13 @@ Replay cùng customer + key + lựa chọn đã chuẩn hóa trả booking cũ v
 
 Các lỗi chính:
 
-| HTTP/code                             | Nguyên nhân                                | Xử lý FE                                              |
-| ------------------------------------- | ------------------------------------------ | ----------------------------------------------------- |
-| 400 `INVALID_BOOKING_SLOTS`           | Sai khoảng giờ, chồng slot, slot ở quá khứ | Yêu cầu sửa lựa chọn                                  |
-| 409 `BOOKING_SLOT_NOT_BOOKABLE`       | Không khớp lịch, đóng cửa hoặc thiếu giá   | Tải lại lịch                                          |
-| 409 `BOOKING_SLOT_UNAVAILABLE`        | Slot đang bị khóa/đã có booking chiếm      | Thông báo chọn lại; lịch hiện chưa hiển thị occupancy |
-| 409 `IDEMPOTENCY_REQUEST_IN_PROGRESS` | Request cùng key đang được xử lý           | Thử lại có kiểm soát với cùng key/payload             |
-| 409 `IDEMPOTENCY_KEY_REUSED`          | Key đã gắn với lựa chọn khác               | Sửa quản lý key của thao tác                          |
+| HTTP/code                             | Nguyên nhân                                | Xử lý FE                                         |
+| ------------------------------------- | ------------------------------------------ | ------------------------------------------------ |
+| 400 `INVALID_BOOKING_SLOTS`           | Sai khoảng giờ, chồng slot, slot ở quá khứ | Yêu cầu sửa lựa chọn                             |
+| 409 `BOOKING_SLOT_NOT_BOOKABLE`       | Không khớp lịch, đóng cửa hoặc thiếu giá   | Tải lại lịch                                     |
+| 409 `BOOKING_SLOT_UNAVAILABLE`        | Slot đang bị khóa/đã có booking chiếm      | Tải lại availability và yêu cầu chọn slot hợp lệ |
+| 409 `IDEMPOTENCY_REQUEST_IN_PROGRESS` | Request cùng key đang được xử lý           | Thử lại có kiểm soát với cùng key/payload        |
+| 409 `IDEMPOTENCY_KEY_REUSED`          | Key đã gắn với lựa chọn khác               | Sửa quản lý key của thao tác                     |
 
 ### GET `/bookings/me`
 
@@ -239,7 +249,7 @@ Idempotency/retry:
 - Cùng key nhưng thay `paymentMethod`: `409 PAYMENT_IDEMPOTENCY_KEY_REUSED`.
 - Đổi key khi còn attempt `PREPARED`/`PENDING`: `409 PAYMENT_ATTEMPT_IN_PROGRESS`.
 - Attempt `UNKNOWN`: `409 PAYMENT_OUTCOME_UNKNOWN`; không tạo invoice khác để né trạng thái này.
-- Chỉ cho tạo attempt mới khi attempt trước đã `FAILED`/`CANCELLED` và có `providerOrderId`, `providerOrderStatus` xác thực. Luồng BE hiện chưa có query/cancel hoàn chỉnh để xử lý đầy đủ nhánh này.
+- Chỉ cho tạo attempt mới khi attempt trước đã `FAILED`/`CANCELLED` và có `providerOrderId`, `providerOrderStatus` xác thực. ADMIN có thể yêu cầu đối soát để tra cứu gateway; không đổi key để né kết quả UNKNOWN.
 - Key không phải mã toàn cục dùng thay bookingId: replay bền vững được tìm trong payment/booking tương ứng. FE nên tạo key riêng cho từng thao tác.
 
 ### GET `/bookings/{bookingId}/payments`
@@ -391,8 +401,8 @@ sequenceDiagram
     participant S as SePay
     participant W as Inbox worker BE
     U->>F: Chọn sân, ngày, các slot
-    F->>B: GET /courts/{id}/schedule?date=...
-    B-->>F: Slot cấu hình và giá, chưa kiểm tra occupancy
+    F->>B: GET /courts/{id}/availability?date=...
+    B-->>F: Slot, giá và trạng thái available/unavailableReason
     F->>B: POST /bookings + Idempotency-Key A
     B-->>F: 201 Booking HELD + holdExpiresAt + totalAmount
     F->>B: POST /bookings/{id}/payments + key B + {}
@@ -451,13 +461,13 @@ stateDiagram-v2
     CONFIRMED --> CANCELLED: POST cancellations
 ```
 
-`COMPLETED` tồn tại trong enum/domain nhưng chưa thấy HTTP endpoint hoặc worker gọi `booking.complete()` trong source hiện tại. Đây không phải bước FE có thể chủ động thực hiện.
+`POST /bookings/{id}/completion` cho PROVIDER sở hữu toàn bộ sân hoặc ADMIN hoàn tất booking CONFIRMED sau khi mọi slot đã kết thúc. Không có body/version; backend kiểm tra thời gian. UI đã tích hợp xác nhận hoàn tất và đánh giá của khách.
 
 - Booking HELD được worker expire khi qua holdExpiresAt. Worker mặc định kiểm tra mỗi 15 giây, batch 25 nên trạng thái lưu có thể cập nhật trễ.
 - Booking PENDING_PAYMENT được giữ thêm settlement grace mặc định 2 phút để nhận/xử lý IPN đã thanh toán đúng hạn.
 - Grace không cho khách trả tiền thêm 2 phút: create/resume checkout vẫn dừng tại deadline gốc. paidAt phải nhỏ hơn deadline; xử lý phải diễn ra trước deadline + grace và sân vẫn được giữ.
 - paidAt lấy từ `transaction_date` định dạng `yyyy-MM-dd HH:mm:ss`, timezone mặc định `Asia/Ho_Chi_Minh`. Nếu thiếu ngày thanh toán, IPN nhận trước deadline có thể dùng receivedAt; nhận sau deadline phải review. Ngày sai định dạng được giữ review.
-- Hủy/expire booking hiện không gọi `Payment.cancel()`/`Payment.expire()`; các method này có trong domain nhưng chưa thấy caller trong luồng production được rà soát. Do đó không dựa riêng vào `payment.status=PENDING` để cho phép thanh toán hoặc tiếp tục polling mãi.
+- Hủy booking phát sự kiện để payment consumer hủy payment PENDING bất đồng bộ; payment đã thu không tự hoàn tiền. Không dựa riêng vào payment PENDING để cho phép checkout khi booking đã hủy/hết hạn.
 
 Nguồn: [BookingExpiryService](../../sports-booking-be/src/main/java/dev/booking/sports/booking/application/BookingExpiryService.java), [BookingRepository](../../sports-booking-be/src/main/java/dev/booking/sports/booking/domain/repository/BookingRepository.java), [PaymentInboxProcessor](../../sports-booking-be/src/main/java/dev/booking/sports/payment/application/PaymentInboxProcessor.java), [Booking domain](../../sports-booking-be/src/main/java/dev/booking/sports/booking/domain/model/Booking.java), [Payment domain](../../sports-booking-be/src/main/java/dev/booking/sports/payment/domain/model/Payment.java).
 
@@ -481,11 +491,11 @@ Nguồn: [BookingExpiryService](../../sports-booking-be/src/main/java/dev/bookin
 
 Danh mục error enum còn nhiều mã cho các luồng tương lai. Việc có mã trong enum không chứng minh endpoint/nhánh đó đã được triển khai.
 
-## 11. Reconciliation/refund: chỉ là contract khai báo
+## 11. Reconciliation/refund đã triển khai
 
-Tất cả endpoint trong phần này yêu cầu ADMIN. Các handler hiện `return null`: annotation success status/DTO chỉ là dự kiến, response rỗng không chứng minh thao tác đã chạy. Không nối UI vận hành thật vào các endpoint này trước khi hoàn thiện BE.
+Tất cả endpoint trong phần này yêu cầu ADMIN và đã gọi service thực thi. Frontend đã có thao tác trên chi tiết thanh toán, danh sách và chi tiết refund. HTTP 202 đối soát chỉ xác nhận đã ghi nhận tra cứu; kết quả settlement được đọc lại sau worker.
 
-| Method/path                                | Input đã khai báo                                                                     | Response data dự kiến                         |
+| Method/path                                | Input                                                                                 | Response data                                 |
 | ------------------------------------------ | ------------------------------------------------------------------------------------- | --------------------------------------------- |
 | POST `/payments/{id}/reconciliation`       | Không body                                                                            | `PaymentReconciliationResponse`, HTTP 202     |
 | POST `/payments/refunds`                   | Header Idempotency-Key; CreateRefundRequest                                           | `PaymentRefundResponse`, HTTP 201             |
@@ -518,13 +528,13 @@ RefundDecisionRequest
   reason: không trắng, tối đa 1000 ký tự
 ```
 
-Refund list dùng ISO instants và size 1–100 theo annotation; validation nghiệp vụ khoảng ngày, ngân sách hoàn tiền, evidence, idempotency/version chưa được nối vào handler.
+Refund list dùng ISO instants và size 1–100. Service kiểm tra khoảng ngày, ngân sách receipt, bằng chứng đúng scope và idempotency/version. Chứng từ tùy chọn dùng Shared Upload purpose REFUND_EVIDENCE, resourceId bằng refund ID.
 
 `PaymentReconciliationResponse`: `paymentId`, `attemptId`, `requestedAt`.
 
 `PaymentRefundResponse`: `id`, `paymentId`, `paymentTransactionId`, `amount`, `currency`, `status`, `reason`, `requestedBy`, `processedBy`, `processingStartedAt`, `completedAt`, `refundReference`, `evidenceAssetId`, `adminNote`, `version`, `createdAt`, `updatedAt`.
 
-Domain refund mô tả hướng luồng `REQUESTED → PROCESSING → COMPLETED`, hoặc `REQUESTED → REJECTED/CANCELLED`. Completion ghi nhận một khoản hoàn thủ công và reference chuyển khoản; chưa phải lệnh payout tự động. Chưa thể chạy luồng này qua HTTP. Cũng chưa có endpoint customer yêu cầu hoàn tiền.
+Domain refund mô tả hướng luồng `REQUESTED → PROCESSING → COMPLETED`, hoặc `REQUESTED → REJECTED/CANCELLED`. Completion ghi nhận một khoản hoàn thủ công và reference chuyển khoản; chưa phải lệnh payout tự động. Các bước này đã chạy qua API ADMIN; chưa có endpoint customer yêu cầu hoàn tiền.
 
 Nguồn: [PaymentController](../../sports-booking-be/src/main/java/dev/booking/sports/payment/api/controller/PaymentController.java), [PaymentRefundController](../../sports-booking-be/src/main/java/dev/booking/sports/payment/api/controller/PaymentRefundController.java), [PaymentRefund domain](../../sports-booking-be/src/main/java/dev/booking/sports/payment/domain/model/PaymentRefund.java).
 
@@ -534,11 +544,11 @@ Nguồn: [PaymentController](../../sports-booking-be/src/main/java/dev/booking/s
 2. Trang kết quả phải khôi phục session đăng nhập trước khi đọc payment, nhận `paymentId` từ URL; nếu cần login, giữ đường dẫn quay lại.
 3. FE đã có chọn slot, tạo hold/đếm ngược, chi tiết/lịch sử/hủy booking, tạo/resume/submit checkout SePay, trang kết quả/polling, lịch sử/chi tiết payment riêng và danh sách quản lý booking/payment cho provider/admin theo scope.
 4. `canResumeCheckout` không thay thế kiểm tra role, ownership và kiểm tra cuối tại POST checkout.
-5. Chưa có read API occupancy phục vụ lịch trống chính xác. Không gắn nhãn “còn trống” chỉ dựa schedule/search; cần BE bổ sung nếu sản phẩm yêu cầu hiển thị slot đã giữ/đặt.
+5. Bộ chọn giờ dùng `GET /courts/{id}/availability?date=...` để hiển thị occupancy. Không suy ra còn chỗ chỉ từ schedule/search; trạng thái cuối được kiểm tra lại khi tạo hold.
 6. Hủy booking đã xác nhận không tự refund; cần nội dung UI thể hiện đúng tiền đã thu và quy trình xử lý tiếp theo.
 7. Booking/payment deadline là nguồn quyết định. Trạng thái DB có thể chậm do worker; payment PENDING có thể tồn tại cùng booking EXPIRED/CANCELLED.
 8. Attempt SUCCEEDED không tương đương booking CONFIRMED; transaction review phải được trình bày riêng với kết quả cấp sân.
-9. Tài liệu `booking-api.md` còn nói payment/confirmation chưa triển khai, nhưng code IPN đã có. `payment-api.md` còn ghi CARD và có mô tả implementation khác source hiện tại ở một số chi tiết; dùng code làm baseline, xác nhận lại khi BE thay đổi.
-10. Reconciliation/refund và chuyển COMPLETED chưa sẵn sàng cho UI thao tác. Chưa coi các nhánh này là một phần của luồng FE có thể hoàn tất hiện nay.
+9. Dùng controller/DTO/service làm chuẩn khi tài liệu khác code. Request payment hiện chỉ nhận BANK_TRANSFER hoặc NAPAS_BANK_TRANSFER; CARD không thuộc allowlist thực thi.
+10. Reconciliation/refund, chuyển COMPLETED, đánh giá và thông báo đã có UI; cần backend deploy cùng contract và cấu hình storage/SSE/gateway tương ứng.
 
-Thứ tự tích hợp đề xuất: lịch sân → tạo hold/chi tiết booking → tạo và submit checkout → trang kết quả + đọc lại trạng thái → khôi phục/resume → lịch sử/hủy → quản lý provider/admin. Hoàn tiền/đối soát chờ BE hoàn thiện.
+Thứ tự tích hợp đề xuất: lịch sân → tạo hold/chi tiết booking → tạo và submit checkout → trang kết quả + đọc lại trạng thái → khôi phục/resume → lịch sử/hủy → quản lý provider/admin. Hoàn tiền/đối soát và thông báo đã được tích hợp theo source backend hiện tại.

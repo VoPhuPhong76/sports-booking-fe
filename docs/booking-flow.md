@@ -14,11 +14,15 @@ xem [lịch sử và quản lý](payment-management.md).
 
 ## Chọn ngày và giữ chỗ
 
-1. `GET /courts/{id}/schedule?date=...` là public, không gửi bearer token.
+1. `GET /courts/{id}/availability?date=...` là public, không gửi bearer token.
+   Response gồm giá, `available` và `unavailableReason`; không dùng schedule để suy ra chỗ trống.
 2. Ngày/giờ dùng Việt Nam (Asia/Ho_Chi_Minh, GMT+7), khớp BOOKING_ZONE_ID mặc định.
    Nếu BE đổi timezone, cần thống nhất lại phần lịch FE.
-3. Slot đóng cửa, thiếu giá hoặc đã bắt đầu bị vô hiệu hóa. Tối đa 20 slot.
-   Schedule không chứa occupancy nên UI không khẳng định slot còn trống.
+3. Slot đã đặt (`BOOKED`), đang giữ chỗ (`HELD`), chờ thanh toán (`PENDING_PAYMENT`),
+   đã bắt đầu (`PAST`), đóng cửa (`CLOSED`) hoặc thiếu giá (`PRICE_NOT_CONFIGURED`)
+   bị vô hiệu hóa và hiện lý do từ BE. Tối đa 20 slot. Availability được tải lại mỗi 30 giây,
+   khi quay lại cửa sổ hoặc có mạng trở lại; slot vừa bị chiếm tự loại khỏi lựa chọn và tạm tính.
+   Tạo/hủy booking làm hết hạn cache availability của sân liên quan.
 4. Đổi ngày xóa lựa chọn slot cũ. Ngày và lựa chọn được giữ trên URL để quay lại sau login.
    Đăng nhập xong cần bấm Đặt sân; không tự phát sinh booking.
 5. Tạo hold dùng một key cho một payload. Key gần nhất được giữ trong sessionStorage
@@ -49,7 +53,7 @@ Nếu chưa nhận được phản hồi tạo lượt, FE thử lại bằng kh
 - Đã có tạo/resume checkout và chuyển sang SePay từ trang chi tiết; xem [checkout-sepay.md](checkout-sepay.md).
 - Trang kết quả SePay đã có polling giới hạn 60 giây; xem [payment-result.md](payment-result.md).
 - Đã có hủy booking với lý do và xác nhận; xem [booking-actions.md](booking-actions.md).
-  Chưa có thao tác refund.
+  ADMIN đã có đối soát và quản lý hoàn tiền; xem [luồng hoàn chỉnh và thông báo](booking-payment-notifications.md).
 
 ## Kiểm tra
 

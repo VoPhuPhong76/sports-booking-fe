@@ -25,6 +25,7 @@ const unauthorized = () =>
   Response.json({ status: 401, code: 'TOKEN_INVALID', message: 'Expired' }, { status: 401 })
 
 beforeEach(() => {
+  localStorage.clear()
   session.clear()
 })
 afterEach(() => {
@@ -47,6 +48,12 @@ describe('API authentication foundation', () => {
     const next = { ...tokens, accessToken: 'access-new', refreshToken: 'refresh-new' }
     const fetcher = vi.fn(async (url: string, init: RequestInit) => {
       if (url.endsWith('/auth/refresh')) {
+        const headers = new Headers(init.headers)
+        expect(headers.has('Authorization')).toBe(false)
+        expect(headers.has('X-Auth-Transport')).toBe(false)
+        expect(headers.has('Idempotency-Key')).toBe(false)
+        expect(init.credentials).toBe('omit')
+        expect(JSON.parse(init.body as string)).toEqual({ refreshToken: tokens.refreshToken })
         await new Promise((resolve) => setTimeout(resolve, 10))
         return envelope(next)
       }
@@ -61,27 +68,44 @@ describe('API authentication foundation', () => {
     expect(session.getAccessToken()).toBe('access-new')
   })
 
-  it.each(['offline', '503'])('can refresh an active session after %s', async (failure) => {
+  it.each(['offline', '503', 'invalid-json', 'invalid-tokens', 'timeout'])(
+    'signs out without replaying a refresh token after %s',
+    async (failure) => {
+      session.apply(tokens)
+      let refreshes = 0
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url: string, init: RequestInit) => {
+          if (url.endsWith('/auth/refresh')) {
+            refreshes++
+            if (failure === 'offline') throw new TypeError('Failed to fetch')
+            if (failure === 'timeout') throw new DOMException('Timed out', 'TimeoutError')
+            if (failure === 'invalid-json') return new Response('invalid json')
+            if (failure === 'invalid-tokens') return envelope({ accessToken: 'missing-refresh' })
+            return Response.json({}, { status: 503 })
+          }
+          return new Headers(init.headers).get('Authorization') === 'Bearer new-access'
+            ? envelope('recovered')
+            : unauthorized()
+        }),
+      )
+      await expect(apiRequest('/users/me')).rejects.toThrow()
+      expect(session.getSnapshot().status).toBe('anonymous')
+      expect(session.getRefreshToken()).toBeNull()
+      await expect(apiRequest('/users/me')).rejects.toBeInstanceOf(ApiError)
+      expect(refreshes).toBe(1)
+    },
+  )
+
+  it('does not refresh a forbidden response', async () => {
     session.apply(tokens)
-    let available = false
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (url: string, init: RequestInit) => {
-        if (url.endsWith('/auth/refresh')) {
-          if (available) return envelope({ ...tokens, accessToken: 'new-access' })
-          if (failure === 'offline') throw new TypeError('Failed to fetch')
-          return Response.json({}, { status: 503 })
-        }
-        return new Headers(init.headers).get('Authorization') === 'Bearer new-access'
-          ? envelope('recovered')
-          : unauthorized()
-      }),
-    )
-    await expect(apiRequest('/users/me')).rejects.toThrow()
-    expect(session.getSnapshot().status).toBe('authenticated')
+    const fetcher = vi
+      .fn()
+      .mockResolvedValue(Response.json({ code: 'ACCESS_DENIED' }, { status: 403 }))
+    vi.stubGlobal('fetch', fetcher)
+    await expect(apiRequest('/users')).rejects.toMatchObject({ code: 'ACCESS_DENIED' })
+    expect(fetcher).toHaveBeenCalledOnce()
     expect(session.getRefreshToken()).toBe(tokens.refreshToken)
-    available = true
-    await expect(apiRequest('/users/me')).resolves.toBe('recovered')
   })
 
   it('clears a session when refresh is rejected', async () => {

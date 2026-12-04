@@ -48,10 +48,14 @@ async function expireSharedAccessToken(page: Page) {
 async function mockApi(page: Page, sharedRefresh = false) {
   await page.route('**/api/v1/**', async (route) => {
     const url = new URL(route.request().url())
+    expect(url.origin).not.toBe(new URL(page.url()).origin)
     const path = url.pathname
     if (sharedRefresh && path.endsWith('/auth/refresh')) return route.fallback()
     if (path.endsWith('/auth/logout')) return route.fulfill({ status: 204 })
     if (path.endsWith('/auth/login') || path.endsWith('/auth/refresh')) {
+      expect(route.request().headers()['authorization']).toBeUndefined()
+      expect(route.request().headers()['x-auth-transport']).toBeUndefined()
+      expect(route.request().headers()['idempotency-key']).toBeUndefined()
       return route.fulfill({ json: envelope(tokenData()) })
     }
     if (path.endsWith('/users/me')) return route.fulfill({ json: envelope(user) })
@@ -188,8 +192,103 @@ test('filter inputs follow browser history', async ({ page }) => {
   await expect(page).toHaveURL(/keyword=Second/)
   await page.goBack()
   await expect(page.getByLabel('Tên sân hoặc từ khóa')).toHaveValue('First')
+  await page.goForward()
+  await expect(page.getByLabel('Tên sân hoặc từ khóa')).toHaveValue('Second')
 })
-test('restoring after a service outage keeps the session and returns to the requested account', async ({
+
+test('filters keep input identity, focus and previous results while fetching', async ({ page }) => {
+  let release: (() => void) | undefined
+  const pending = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  let requested = false
+  await page.route('**/api/v1/courts?**', async (route) => {
+    const keyword = new URL(route.request().url()).searchParams.get('keyword')
+    if (keyword !== 'Second') return route.fallback()
+    requested = true
+    await pending
+    return route.fulfill({
+      json: envelope({
+        items: [{ ...court, name: 'Kết quả mới' }],
+        pagination: {
+          page: 0,
+          size: 9,
+          totalElements: 1,
+          totalPages: 1,
+          hasNext: false,
+          hasPrevious: false,
+        },
+      }),
+    })
+  })
+  await page.goto('/courts?keyword=First')
+  const keyword = page.getByLabel('Tên sân hoặc từ khóa', { exact: true })
+  const input = await keyword.elementHandle()
+  const results = page.getByRole('region', { name: 'Kết quả tìm sân', exact: true })
+  await expect(page.getByRole('heading', { name: court.name, exact: true })).toBeVisible()
+  const initialHeight = (await results.boundingBox())!.height
+  await keyword.fill('Second')
+  await keyword.press('Enter')
+  await expect.poll(() => requested).toBe(true)
+  await expect(results.getByRole('status')).toContainText('Đang hiển thị kết quả trước đó')
+  await expect(keyword).toBeFocused()
+  expect(await input!.evaluate((element) => element.isConnected)).toBe(true)
+  await expect(page.getByRole('heading', { name: court.name, exact: true })).toBeVisible()
+  expect((await results.boundingBox())!.height).toBeCloseTo(initialHeight, 0)
+  await expect(results.locator('.results-skeleton')).toHaveCount(0)
+  release!()
+  await expect(page.getByRole('heading', { name: 'Kết quả mới', exact: true })).toBeVisible()
+  await expect(keyword).toBeFocused()
+  await expect(results.getByRole('status')).toBeEmpty()
+  expect(await input!.evaluate((element) => element.isConnected)).toBe(true)
+  await page.goBack()
+  await expect(keyword).toHaveValue('First')
+  await page.goForward()
+  await expect(keyword).toHaveValue('Second')
+})
+
+test('pagination keeps unsaved filter drafts and presents the loaded page while pending', async ({
+  page,
+}) => {
+  let release: (() => void) | undefined
+  const pending = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/api/v1/courts?**', async (route) => {
+    const current = Number(new URL(route.request().url()).searchParams.get('page') || 0)
+    if (current === 1) await pending
+    return route.fulfill({
+      json: envelope({
+        items: [{ ...court, name: current ? 'Sân trang hai' : court.name }],
+        pagination: {
+          page: current,
+          size: 9,
+          totalElements: 10,
+          totalPages: 2,
+          hasNext: current === 0,
+          hasPrevious: current > 0,
+        },
+      }),
+    })
+  })
+  await page.goto('/courts?keyword=First')
+  const keyword = page.getByLabel('Tên sân hoặc từ khóa', { exact: true })
+  await expect(page.getByRole('heading', { name: court.name, exact: true })).toBeVisible()
+  await keyword.fill('Chưa áp dụng')
+  const next = page.getByRole('button', { name: 'Trang sau', exact: true })
+  await next.click()
+  await expect(page).toHaveURL(/page=1/)
+  await expect(keyword).toHaveValue('Chưa áp dụng')
+  await expect(next).toBeDisabled()
+  await expect(page.getByText('Trang 1 / 2', { exact: true })).toBeVisible()
+  release!()
+  await expect(page.getByRole('heading', { name: 'Sân trang hai', exact: true })).toBeVisible()
+  await expect(keyword).toHaveValue('Chưa áp dụng')
+  await expect(page.getByText('Trang 2 / 2', { exact: true })).toBeVisible()
+  await page.goBack()
+  await expect(keyword).toHaveValue('Chưa áp dụng')
+})
+test('a failed refresh requires a new login instead of replaying the old token', async ({
   page,
 }) => {
   await page.addInitScript(() =>
@@ -199,25 +298,22 @@ test('restoring after a service outage keeps the session and returns to the requ
   await page.route('**/api/v1/auth/refresh', (route) => {
     expect(route.request().postDataJSON()).toEqual({ refreshToken: 'stored-refresh' })
     attempts++
-    return attempts === 1
-      ? route.fulfill({ status: 503, json: { code: 'UNAVAILABLE', message: 'Unavailable' } })
-      : route.fulfill({ json: envelope(tokenData()) })
+    return route.fulfill({ status: 503, json: { code: 'UNAVAILABLE', message: 'Unavailable' } })
   })
   await page.goto('/account')
-  await expect(
-    page.getByRole('heading', { name: 'Chưa thể khôi phục phiên đăng nhập' }),
-  ).toBeVisible()
-  await expect(page).toHaveURL(/\/account$/)
+  await expect(page).toHaveURL(/\/login$/)
   expect(await page.evaluate(() => sessionStorage.getItem('sports-booking.refresh-token'))).toBe(
-    'stored-refresh',
+    null,
   )
-  await page.getByRole('button', { name: 'Thử lại', exact: true }).click()
+  await page.reload()
+  expect(attempts).toBe(1)
+  await page.getByLabel('Email', { exact: true }).fill(user.email)
+  await page.getByLabel('Mật khẩu', { exact: true }).fill('example-password')
+  await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Thông tin cá nhân' })).toBeVisible()
-  expect(attempts).toBe(2)
+  expect(attempts).toBe(1)
 })
-test('unknown routes preserve login through reload and a temporary restore failure', async ({
-  page,
-}) => {
+test('unknown routes remain usable after an uncertain refresh signs out', async ({ page }) => {
   await page.goto('/login')
   await page.getByLabel('Email', { exact: true }).fill(user.email)
   await page.getByLabel('Mật khẩu', { exact: true }).fill('example-password')
@@ -239,18 +335,14 @@ test('unknown routes preserve login through reload and a temporary restore failu
   await expect(page.getByText('Đang khôi phục phiên…', { exact: true })).toBeVisible()
   await expect(page.getByRole('link', { name: /^Đăng nhập/ })).toHaveCount(0)
   release()
-  await expect(page.getByRole('button', { name: 'Thử lại phiên đăng nhập' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Đăng nhập', exact: true })).toBeVisible()
   expect(
     await page.evaluate(
       () => JSON.parse(localStorage.getItem('sports-booking.auth-session') || 'null')?.refreshToken,
     ),
-  ).toBe('test-refresh')
-  await page.unroute('**/api/v1/auth/refresh')
-  await page.getByRole('button', { name: 'Thử lại phiên đăng nhập' }).click()
-  await expect(page.getByRole('button', { name: 'Đăng xuất', exact: true })).toBeVisible()
+  ).toBeUndefined()
   await expect(page).toHaveURL(/does-not-exist\/nested\?test=1$/)
-  await page.getByRole('link', { name: 'Hồ sơ cá nhân', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Thông tin cá nhân' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Trang này chưa có trên sân.' })).toBeVisible()
 })
 
 test('a new tab and reload reuse a fresh shared access token', async ({ page, context }) => {
@@ -318,48 +410,23 @@ test('shares login, serializes rotating refresh tokens and synchronizes logout a
   await expect(third.getByRole('button', { name: 'Đăng nhập', exact: true })).toBeVisible()
 })
 
-test('cookie auth shares login with an open tab without persisting credentials', async ({
+test('a lost refresh response signs out all tabs without reusing the token after reload', async ({
   page,
   context,
 }) => {
-  let cookie = ''
-  let sequence = 0
-  const attach = async (tab: Page) => {
-    await mockApi(tab)
-    await tab.route('**/api/v1/auth/login', async (route) => {
-      expect(route.request().headers()['x-auth-transport']).toBe('cookie')
-      cookie = `secret-${++sequence}`
-      await route.fulfill({
-        headers: {
-          'set-cookie': `sports_refresh=${cookie}; HttpOnly; Path=/api/v1/auth; SameSite=Lax`,
-        },
-        json: envelope({
-          ...tokenData(),
-          accessToken: `private-access-${sequence}`,
-          refreshToken: '__cookie__',
-        }),
-      })
-    })
-    await tab.route('**/api/v1/auth/refresh', async (route) => {
-      expect(route.request().postDataJSON().refreshToken).toBe('__cookie__')
-      expect(route.request().headers().cookie).toContain(`sports_refresh=${cookie}`)
-      expect(route.request().headers()['idempotency-key']).toBeTruthy()
-      cookie = `secret-${++sequence}`
-      await route.fulfill({
-        headers: {
-          'set-cookie': `sports_refresh=${cookie}; HttpOnly; Path=/api/v1/auth; SameSite=Lax`,
-        },
-        json: envelope({
-          ...tokenData(),
-          accessToken: `private-access-${sequence}`,
-          refreshToken: '__cookie__',
-        }),
-      })
-    })
-  }
+  let attempts = 0
+  await page.unroute('**/api/v1/**')
+  await mockApi(page, true)
+  await context.route('**/api/v1/auth/refresh', async (route) => {
+    attempts++
+    expect(route.request().postDataJSON()).toEqual({ refreshToken: 'test-refresh' })
+    expect(route.request().headers()['authorization']).toBeUndefined()
+    expect(route.request().headers()['x-auth-transport']).toBeUndefined()
+    expect(route.request().headers()['idempotency-key']).toBeUndefined()
+    await route.abort('failed')
+  })
   const second = await context.newPage()
-  await attach(page)
-  await attach(second)
+  await mockApi(second, true)
   await second.goto('/')
   await page.goto('/login')
   await page.getByLabel('Email', { exact: true }).fill(user.email)
@@ -367,19 +434,22 @@ test('cookie auth shares login with an open tab without persisting credentials',
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Thông tin cá nhân' })).toBeVisible()
   await expect(second.getByRole('button', { name: 'Đăng xuất', exact: true })).toBeVisible()
-  for (const tab of [page, second]) {
-    const stored = await tab.evaluate(() => JSON.stringify(localStorage))
-    expect(stored).not.toContain('private-access-')
-    expect(stored).not.toContain('secret-')
-    expect(await tab.evaluate(() => document.cookie)).not.toContain('sports_refresh')
-  }
-  expect((await context.cookies()).find((item) => item.name === 'sports_refresh')?.httpOnly).toBe(
-    true,
-  )
+  const stale = await page.evaluate(() => localStorage.getItem('sports-booking.auth-session')!)
+  await expireSharedAccessToken(page)
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Thông tin cá nhân' })).toBeVisible()
-  await second.getByRole('button', { name: 'Đăng xuất', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Đăng nhập', exact: true })).toBeVisible()
+  await expect(page).toHaveURL(/\/login$/)
+  await expect(second.getByRole('link', { name: 'Đăng nhập', exact: true })).toBeVisible()
+  // Even a stale persisted snapshot after a crash cannot replay the consumed token.
+  await page.evaluate((value) => {
+    const tokens = JSON.parse(value)
+    localStorage.setItem(
+      'sports-booking.auth-session',
+      JSON.stringify({ ...tokens, accessExpiresAt: 0 }),
+    )
+  }, stale)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Chào mừng trở lại', exact: true })).toBeVisible()
+  expect(attempts).toBe(1)
 })
 
 test('recommendations apply the selected sport, time range and budget independently of search', async ({

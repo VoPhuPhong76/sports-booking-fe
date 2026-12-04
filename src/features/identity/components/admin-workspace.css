@@ -15,6 +15,7 @@
   display: flex;
   flex-direction: column;
   gap: 36px;
+  overflow-y: auto;
 }
 .admin-brand {
   display: flex;
@@ -28,8 +29,7 @@
   display: grid;
   gap: 5px;
 }
-.admin-rail nav a,
-.admin-exit {
+.admin-rail nav a {
   display: flex;
   gap: 12px;
   align-items: center;
@@ -38,7 +38,7 @@
   color: #d0e3da;
   font-weight: 550;
 }
-.admin-rail svg,
+.admin-rail nav svg,
 .admin-toolbar svg,
 .admin-directory svg {
   width: 18px;
@@ -53,16 +53,13 @@
 .admin-rail nav a.active {
   box-shadow: inset 3px 0 #c7ed94;
 }
-.admin-exit {
-  margin-top: auto;
-  border-top: 1px solid #406258;
-  border-radius: 0;
-  justify-content: space-between;
-}
 .admin-body {
   min-width: 0;
 }
 .admin-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
   min-height: 72px;
   padding: 12px clamp(18px, 4vw, 56px);
   display: flex;
@@ -142,33 +139,41 @@
 .admin-main .form-field {
   max-width: 42rem;
 }
-@media (max-width: 780px) {
+.admin-main > .container {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+}
+.admin-main .identity-auth {
+  max-width: 760px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+}
+.admin-main .booking-detail-layout {
+  grid-template-columns: minmax(0, 1fr);
+}
+.admin-toolbar .account-link {
+  min-width: 0;
+}
+.admin-toolbar .account-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 240px;
+}
+@media (max-width: 960px) {
   .admin-workspace {
     display: block;
   }
   .admin-rail {
-    position: static;
-    height: auto;
-    gap: 12px;
-    padding: 16px;
-  }
-  .admin-rail nav {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-  }
-  .admin-rail nav a,
-  .admin-exit {
-    padding: 7px 9px;
-    font-size: 0.85rem;
-  }
-  .admin-exit {
-    align-self: flex-start;
-    margin: 0;
-    border: 0;
+    display: none;
   }
   .admin-toolbar {
     min-height: 54px;
+  }
+  .admin-toolbar .account-name {
+    max-width: 130px;
   }
   .admin-main {
     padding: 20px 14px;

@@ -14,8 +14,9 @@ import type {
 
 export function useMyBookings(filters: MyBookingFilters = {}, enabled = true) {
   const auth = useAuth()
-  return useQuery({
+  return useQuery<Awaited<ReturnType<typeof bookingsApi.mine>>>({
     queryKey: bookingKeys.mine(auth.user?.id, filters),
+    placeholderData: (data, query) => (query?.queryKey[1] === auth.user?.id ? data : undefined),
     queryFn: ({ signal }) =>
       withCurrentUser(auth.user?.id, () => bookingsApi.mine(filters, signal)),
     enabled:
@@ -26,8 +27,9 @@ export function useMyBookings(filters: MyBookingFilters = {}, enabled = true) {
 
 export function useBookings(filters: BookingFilters = {}, enabled = true) {
   const auth = useAuth()
-  return useQuery({
+  return useQuery<Awaited<ReturnType<typeof bookingsApi.list>>>({
     queryKey: bookingKeys.list(auth.user?.id, filters),
+    placeholderData: (data, query) => (query?.queryKey[1] === auth.user?.id ? data : undefined),
     queryFn: ({ signal }) =>
       withCurrentUser(auth.user?.id, () => bookingsApi.list(filters, signal)),
     enabled:
@@ -56,9 +58,12 @@ export function useCreateBooking() {
       withCurrentUser(user?.id, () => bookingsApi.create(request, idempotencyKey)),
     onMutate: () => ({ userId: requireCurrentUser(user?.id) }),
     retry: false,
-    onSuccess: async (_booking, _variables, context) => {
+    onSuccess: async (_booking, variables, context) => {
       if (session.getSnapshot().user?.id !== context.userId) return
-      await client.invalidateQueries({ queryKey: bookingKeys.all(context.userId) })
+      await Promise.all([
+        client.invalidateQueries({ queryKey: bookingKeys.all(context.userId) }),
+        client.invalidateQueries({ queryKey: ['court-availability', variables.request.courtId] }),
+      ])
     },
   })
 }
@@ -80,6 +85,30 @@ export function useCancelBooking() {
       await Promise.all([
         client.invalidateQueries({ queryKey: bookingKeys.all(context.userId) }),
         client.invalidateQueries({ queryKey: paymentKeys.all(context.userId) }),
+        ...[...new Set(booking.slots.map((slot) => slot.courtId))].map((courtId) =>
+          client.invalidateQueries({ queryKey: ['court-availability', courtId] }),
+        ),
+      ])
+    },
+  })
+}
+
+export function useCompleteBooking() {
+  const { user } = useAuth()
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => withCurrentUser(user?.id, () => bookingsApi.complete(id)),
+    onMutate: () => ({ userId: requireCurrentUser(user?.id) }),
+    retry: false,
+    onSuccess: async (booking, _id, context) => {
+      if (session.getSnapshot().user?.id !== context.userId) return
+      const key = bookingKeys.detail(context.userId, booking.id)
+      await client.cancelQueries({ queryKey: key })
+      if (session.getSnapshot().user?.id !== context.userId) return
+      client.setQueryData(key, booking)
+      await Promise.all([
+        client.invalidateQueries({ queryKey: bookingKeys.all(context.userId) }),
+        client.invalidateQueries({ queryKey: ['booking-review', context.userId, booking.id] }),
       ])
     },
   })

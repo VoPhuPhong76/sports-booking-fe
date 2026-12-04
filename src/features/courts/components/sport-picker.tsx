@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ChangeEventHandler } from 'react'
 import { Trophy } from 'lucide-react'
 import { FinderField } from '@/shared/components/finder-field'
 import type { Sport } from '../types'
@@ -10,18 +10,28 @@ type Props = {
   defaultValue?: string
   allLabel: string
   disabled?: boolean
+  value?: string
+  onChange?: ChangeEventHandler<HTMLSelectElement>
 }
 
-export function SportPicker({ id, sports, defaultValue = '', allLabel, disabled }: Props) {
-  const [value, setValue] = useState(defaultValue)
+export function SportPicker({
+  id,
+  sports,
+  defaultValue = '',
+  allLabel,
+  disabled,
+  value,
+  onChange,
+}: Props) {
+  const [localValue, setLocalValue] = useState(defaultValue)
   return (
     <FinderField id={id} label="Môn thể thao" icon={Trophy} select>
       <select
         id={id}
         className="sport-picker"
         name="sportId"
-        value={value}
-        onChange={(event) => setValue(event.target.value)}
+        value={value ?? localValue}
+        onChange={onChange ?? ((event) => setLocalValue(event.target.value))}
         disabled={disabled}
       >
         <option value="">{allLabel}</option>
