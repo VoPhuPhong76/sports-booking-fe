@@ -263,7 +263,10 @@ for (const width of [1280, 390]) {
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(slotScroll, 0)
 
     const date = page.getByLabel('Ngày chơi', { exact: true })
-    await date.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+    // Center alignment can leave only 69px of scroll on CI with the sticky header.
+    // Start below the header so this exercises preservation from a scrolled page.
+    await date.evaluate((element) => element.scrollIntoView({ block: 'start' }))
+    await expect(date).toBeInViewport()
     const dateScroll = await page.evaluate(() => window.scrollY)
     expect(dateScroll).toBeGreaterThan(100)
     await date.fill('2026-11-08')
