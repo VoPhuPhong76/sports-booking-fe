@@ -1,5 +1,5 @@
 import { Link, NavLink, Outlet } from 'react-router'
-import { LayoutDashboard, PanelLeft, Star, ArrowUpRight } from 'lucide-react'
+import { LayoutDashboard, PanelLeft, Star, ArrowUpRight, Sparkles } from 'lucide-react'
 import { useAuth } from '@/shared/auth/use-auth'
 import { NavigationEffects } from '@/shared/components/navigation-effects'
 import { LogoutButton } from '@/shared/components/logout-button'
@@ -34,6 +34,12 @@ export function Component() {
                 {link.title}
               </NavLink>
             ))}
+          {user?.roles.includes('ADMIN') && (
+            <NavLink to="/admin/recommendations">
+              <Sparkles />
+              Gợi ý sân
+            </NavLink>
+          )}
           {user?.roles.includes('ADMIN') && (
             <NavLink to="/admin/reviews">
               <Star />

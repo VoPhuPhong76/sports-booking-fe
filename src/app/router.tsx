@@ -126,6 +126,10 @@ export const router = createBrowserRouter([
           {
             element: <ProtectedRoute roles={['ADMIN']} />,
             children: [
+              {
+                path: 'recommendations',
+                lazy: () => import('@/features/recommendations/recommendation-settings-page'),
+              },
               { path: 'reviews', lazy: () => import('@/features/identity/pages/reviews-page') },
             ],
           },
