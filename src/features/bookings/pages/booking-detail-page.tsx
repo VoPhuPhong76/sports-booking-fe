@@ -18,17 +18,25 @@ import { useBooking } from '../queries'
 import { formatBookingTime, holdTimeRemaining } from '../presentation'
 import { BookingStatusBadge } from '../components/booking-status'
 import { BookingCancellation } from '../components/booking-cancellation'
+import { BookingCompletion } from '../components/booking-completion'
+import { BookingReview } from '@/features/reviews/booking-review'
 import type { Booking, BookingSlot } from '../types'
 import { bookingKeys } from '../keys'
+import { useWorkspace } from '@/shared/hooks/use-workspace'
 
 function CourtSlots({ courtId, slots }: { courtId: string; slots: BookingSlot[] }) {
+  const workspace = useWorkspace()
   const court = useCourt(courtId)
   return (
     <section className="booking-court-group" aria-label="Sân và khung giờ đã đặt">
       {court.data ? (
         <>
           <h3>
-            <Link to={'/courts/' + encodeURIComponent(courtId)}>{court.data.name}</Link>
+            {workspace.admin ? (
+              court.data.name
+            ) : (
+              <Link to={'/courts/' + encodeURIComponent(courtId)}>{court.data.name}</Link>
+            )}
           </h3>
           <p className="location">
             <MapPin size={15} aria-hidden="true" />{' '}
@@ -74,6 +82,7 @@ function BookingPayments({
   disabled: boolean
   onBusyChange: (busy: boolean) => void
 }) {
+  const workspace = useWorkspace()
   const payments = useBookingPayments(booking.id)
   return (
     <section
@@ -99,7 +108,7 @@ function BookingPayments({
           payment.attempts.some((item) => item.status === 'UNKNOWN')
         return (
           <div className="booking-payment-item" key={payment.id}>
-            <Link to={'/payments/' + encodeURIComponent(payment.id)}>Xem chi tiết thanh toán</Link>
+            <Link to={workspace.payment(payment.id)}>Xem chi tiết thanh toán</Link>
             <p>
               <strong>{paymentStatusLabels[payment.status]}</strong>
             </p>
@@ -125,7 +134,7 @@ function BookingPayments({
           </div>
         )
       })}
-      {payments.isSuccess && (
+      {payments.isSuccess && !workspace.admin && (
         <BookingCheckout
           booking={booking}
           payments={payments.data}
@@ -140,6 +149,7 @@ function BookingPayments({
 }
 
 export function Component() {
+  const workspace = useWorkspace()
   const { id = '' } = useParams()
   const auth = useAuth()
   const location = useLocation()
@@ -149,6 +159,7 @@ export function Component() {
   const [cancelOpen, setCancelOpen] = useState(false)
   const [cancelBusy, setCancelBusy] = useState(false)
   const [checkoutBusy, setCheckoutBusy] = useState(false)
+  const [completeBusy, setCompleteBusy] = useState(false)
   async function refreshStatus() {
     await Promise.all([
       client.invalidateQueries({ queryKey: bookingKeys.detail(auth.user?.id, id) }),
@@ -157,15 +168,18 @@ export function Component() {
   }
   const backPath = recordReturnPath(
     location.state,
-    auth.user?.roles.some((role) => role === 'PROVIDER' || role === 'ADMIN')
-      ? '/management/bookings'
-      : '/bookings',
+    workspace.admin
+      ? workspace.bookings
+      : auth.user?.roles.includes('PROVIDER')
+        ? '/management/bookings'
+        : '/bookings',
   )
-  const backLabel = backPath.startsWith('/management')
-    ? 'Quay lại quản lý'
-    : backPath.startsWith('/payments')
-      ? 'Lịch sử thanh toán'
-      : 'Lịch đặt của tôi'
+  const backLabel =
+    workspace.admin || backPath.startsWith('/management')
+      ? 'Quay lại quản lý'
+      : backPath.startsWith('/payments')
+        ? 'Lịch sử thanh toán'
+        : 'Lịch đặt của tôi'
   if (booking.isPending) return <LoadingState label="Đang tải lượt đặt sân…" />
   if (!booking.data)
     return (
@@ -210,7 +224,7 @@ export function Component() {
           <Button
             variant="secondary"
             busy={booking.isFetching}
-            disabled={cancelBusy || checkoutBusy}
+            disabled={cancelBusy || checkoutBusy || completeBusy}
             onClick={() => void refreshStatus()}
           >
             Cập nhật trạng thái
@@ -275,9 +289,17 @@ export function Component() {
           <BookingCancellation
             booking={data}
             open={cancelOpen}
-            disabled={checkoutBusy || booking.isFetching || booking.isError}
+            disabled={checkoutBusy || completeBusy || booking.isFetching || booking.isError}
             onOpenChange={setCancelOpen}
             onBusyChange={setCancelBusy}
+          />
+          <BookingCompletion
+            booking={data}
+            now={now}
+            disabled={
+              cancelOpen || cancelBusy || checkoutBusy || booking.isFetching || booking.isError
+            }
+            onBusyChange={setCompleteBusy}
           />
         </section>
         <div className="booking-detail-sidebar">
@@ -318,12 +340,15 @@ export function Component() {
           <BookingPayments
             booking={data}
             now={now}
-            disabled={cancelOpen || cancelBusy || booking.isFetching || booking.isError}
+            disabled={
+              cancelOpen || cancelBusy || completeBusy || booking.isFetching || booking.isError
+            }
             onBusyChange={setCheckoutBusy}
           />
         </div>
       </div>
       {(data.status === 'EXPIRED' || cancelled || data.status === 'COMPLETED') &&
+        !workspace.admin &&
         courtIds.length === 1 &&
         auth.user?.id === data.customerId && (
           <Link
@@ -333,6 +358,7 @@ export function Component() {
             Chọn lịch mới tại sân này
           </Link>
         )}
+      <BookingReview booking={data} />
     </article>
   )
 }

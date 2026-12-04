@@ -16,15 +16,21 @@ import {
   resolutionStatusLabels,
 } from '../presentation'
 import { usePayment } from '../queries'
+import { useWorkspace } from '@/shared/hooks/use-workspace'
+import { PaymentAdminActions } from '../components/payment-admin-actions'
 
 export function Component() {
+  const workspace = useWorkspace()
   const { id = '' } = useParams()
   const { user } = useAuth()
   const location = useLocation()
   const validId = readUuid(id)
   const query = usePayment(validId || '')
   const managed = user?.roles.some((role) => role === 'PROVIDER' || role === 'ADMIN')
-  const backPath = recordReturnPath(location.state, managed ? '/management/payments' : '/payments')
+  const backPath = recordReturnPath(
+    location.state,
+    workspace.admin ? workspace.payments : managed ? '/management/payments' : '/payments',
+  )
   return (
     <article className="container page-container payment-detail-page">
       <Link className="back-link" to={backPath}>
@@ -97,7 +103,7 @@ export function Component() {
             <p className="record-id payment-booking-reference">Booking: {query.data.bookingId}</p>
             <Link
               className="button button-secondary"
-              to={'/bookings/' + encodeURIComponent(query.data.bookingId)}
+              to={workspace.booking(query.data.bookingId)}
               state={{ from: backPath }}
             >
               Xem booking và thao tác <ArrowRight size={16} aria-hidden="true" />
@@ -111,6 +117,7 @@ export function Component() {
               Giao dịch cần được kiểm tra. Vui lòng chưa thực hiện thêm thanh toán.
             </p>
           )}
+          <PaymentAdminActions payment={query.data} disabled={query.isFetching || query.isError} />
           <section
             className="content-panel payment-history-section"
             aria-labelledby="payment-attempts-title"

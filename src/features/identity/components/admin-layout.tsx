@@ -6,6 +6,7 @@ import { LogoutButton } from '@/shared/components/logout-button'
 import { initials } from '@/shared/utils/format'
 import { env } from '@/shared/config/env'
 import { BrandLogo } from '@/shared/components/brand-logo'
+import { NotificationCenter } from '@/features/notifications/notification-center'
 import { can } from '../access'
 import { adminLinks, adminOperationalLinks } from './admin-navigation'
 import './admin-workspace.css'
@@ -73,7 +74,10 @@ export function Component() {
           <div className="admin-toolbar-title">
             <PanelLeft aria-hidden="true" /> <span>Quản trị</span>
           </div>
-          <div>{account}</div>
+          <div>
+            <NotificationCenter />
+            {account}
+          </div>
         </header>
         <main id="main-content" className="admin-main" tabIndex={-1}>
           <Outlet />

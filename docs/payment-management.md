@@ -1,12 +1,20 @@
 # Lịch sử payment và màn quản lý
 
-| Route                  | Quyền                   | Nội dung                               |
-| ---------------------- | ----------------------- | -------------------------------------- |
-| `/payments`            | CUSTOMER                | Lịch sử thanh toán của chính tài khoản |
-| `/payments/:id`        | CUSTOMER/PROVIDER/ADMIN | Chi tiết payment theo quyền BE         |
-| `/management`          | PROVIDER/ADMIN          | Chuyển tới quản lý booking             |
-| `/management/bookings` | PROVIDER/ADMIN          | Danh sách booking theo phạm vi BE      |
-| `/management/payments` | PROVIDER/ADMIN          | Danh sách payment theo phạm vi BE      |
+| Route                                    | Quyền                   | Nội dung                                         |
+| ---------------------------------------- | ----------------------- | ------------------------------------------------ |
+| `/payments`                              | CUSTOMER                | Lịch sử thanh toán của chính tài khoản           |
+| `/payments/:id`                          | CUSTOMER/PROVIDER/ADMIN | Chi tiết payment theo quyền BE                   |
+| `/management`                            | PROVIDER/ADMIN          | Chuyển tới quản lý booking                       |
+| `/management/bookings`                   | PROVIDER/ADMIN          | Danh sách booking theo phạm vi BE                |
+| `/management/payments`                   | PROVIDER/ADMIN          | Danh sách payment theo phạm vi BE                |
+| `/admin/bookings`, `/admin/bookings/:id` | ADMIN                   | Danh sách/chi tiết booking trong layout quản trị |
+| `/admin/payments`, `/admin/payments/:id` | ADMIN                   | Danh sách/chi tiết payment trong layout quản trị |
+
+Các URL `/management/*` và chi tiết công khai ở trên được giữ để tương thích,
+nhưng tài khoản ADMIN tự chuyển sang URL `/admin/...` tương ứng. ADMIN không dùng
+header/footer khách hàng; link danh sách, chi tiết và quay lại cùng bộ lọc đều nằm
+trong portal quản trị. Trong portal này không hiển thị checkout hoặc đặt lại sân,
+kể cả tài khoản đồng thời có vai trò CUSTOMER. PROVIDER tiếp tục dùng `/management`.
 
 Menu chính có Thanh toán của tôi và Quản lý đặt sân theo role. Hai tab quản lý chuyển
 giữa booking và payment; chi tiết dùng chung các trang đã có. Role guard chỉ kiểm soát
@@ -34,8 +42,8 @@ Không tải chi tiết từng booking để dựng danh sách payment; tránh p
 hoàn tiền có trạng thái riêng. UNKNOWN/REVIEW_REQUIRED hiển thị cần kiểm tra.
 
 Payment SUCCEEDED chỉ khẳng định đã ghi nhận thanh toán, không khẳng định booking CONFIRMED.
-Không suy luận đã hoàn tiền từ booking CANCELLED. Trang chỉ đọc và cập nhật thủ công,
-không gọi checkout, refund hoặc reconciliation. Link **Xem booking và thao tác** mở
+Không suy luận đã hoàn tiền từ booking CANCELLED. ADMIN có đối soát và tạo yêu cầu hoàn tiền;
+khách/chủ sân chỉ đọc thông tin tài chính. Link **Xem booking và thao tác** mở
 trang booking hiện có để kiểm tra điều kiện thanh toán/hủy bằng dữ liệu mới nhất.
 
 Mã payment sai định dạng không gọi API. 404 không hiện dữ liệu giao dịch. Link từ danh sách
@@ -52,7 +60,7 @@ Trang kết quả SePay và mục thanh toán trong booking cũng có link mở 
 - Cả hai danh sách phân trang 20 mục, có cập nhật thủ công và bộ lọc theo URL.
 - Mở booking để hủy theo version; success invalidate các danh sách liên quan. Link quay lại
   khôi phục bộ lọc/trang cũ, lấy dữ liệu mới. Không có thao tác thay đổi status booking tùy ý.
-- Không gọi các handler refund/reconciliation chưa có implementation.
+- ADMIN dùng đối soát và 7 API quản lý refund đã được backend triển khai. Xem [luồng booking/payment/thông báo](booking-payment-notifications.md).
 
 ## Kiểm thử
 

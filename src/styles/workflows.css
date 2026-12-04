@@ -1,0 +1,410 @@
+@layer components {
+  .pending-booking-reminder {
+    position: fixed;
+    z-index: 35;
+    right: max(20px, env(safe-area-inset-right));
+    bottom: max(20px, env(safe-area-inset-bottom));
+    width: min(360px, calc(100vw - 32px));
+    display: grid;
+    gap: 12px;
+    padding: 18px;
+    border: 1px solid #b7cbb5;
+    border-radius: 16px;
+    background: #f7fbf1;
+    color: var(--ink);
+    box-shadow: 0 12px 40px #163b2926;
+    font-size: 0.82rem;
+    overflow-wrap: anywhere;
+  }
+  .pending-reminder-heading {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    color: var(--green);
+  }
+  .pending-reminder-heading > svg {
+    flex: none;
+  }
+  .pending-reminder-heading h2 {
+    flex: 1;
+    font-size: 0.95rem;
+    line-height: 1.4;
+    letter-spacing: -0.02em;
+  }
+  .pending-reminder-collapse,
+  .pending-reminder-expand {
+    border: 0;
+    background: transparent;
+    color: inherit;
+    padding: 8px;
+  }
+  .pending-reminder-collapse {
+    display: grid;
+    place-items: center;
+    min-width: 36px;
+    min-height: 36px;
+    margin: -6px -6px -6px 0;
+  }
+  .pending-reminder-expand {
+    flex: 1;
+    text-align: start;
+    font-weight: 700;
+    padding: 0;
+    min-height: 32px;
+  }
+  .pending-reminder-code {
+    font-weight: 700;
+  }
+  .pending-reminder-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+  .pending-reminder-actions strong {
+    font-variant-numeric: tabular-nums;
+    color: var(--green);
+  }
+  .pending-reminder-actions .button {
+    min-height: 40px;
+    padding: 9px 14px;
+    font-size: 0.8rem;
+  }
+  .pending-reminder-more {
+    font-size: 0.77rem;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .pending-booking-reminder.collapsed {
+    width: min(300px, calc(100vw - 32px));
+    gap: 5px;
+    padding: 12px 16px;
+  }
+  .workflow-stack {
+    display: grid;
+    gap: 18px;
+    min-width: 0;
+  }
+  .workflow-panel {
+    display: grid;
+    gap: 14px;
+    min-width: 0;
+    margin-block: 16px;
+    overflow-wrap: anywhere;
+  }
+  .workflow-panel h2 {
+    font-size: 1.2rem;
+  }
+  .workflow-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+    min-width: 0;
+  }
+  .workflow-heading > div {
+    min-width: 0;
+  }
+  .workflow-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .workflow-fields {
+    display: grid;
+    gap: 14px;
+    border: 0;
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+  }
+  .workflow-panel .form-field,
+  .workflow-filter .form-field {
+    display: grid;
+    gap: 7px;
+    min-width: 0;
+  }
+  .workflow-panel input:not([type='checkbox']),
+  .workflow-panel select,
+  .workflow-panel textarea,
+  .workflow-filter input,
+  .workflow-filter select {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    padding: 10px 12px;
+    background: white;
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    font: inherit;
+    font-size: 0.9rem;
+  }
+  .workflow-panel textarea {
+    min-height: 90px;
+    resize: vertical;
+  }
+  .workflow-panel :disabled {
+    cursor: not-allowed;
+  }
+  .workflow-fields:disabled {
+    opacity: 0.75;
+  }
+  .workflow-check {
+    display: flex;
+    align-items: start;
+    gap: 10px;
+  }
+  .workflow-check input {
+    margin-top: 5px;
+    flex-shrink: 0;
+  }
+  .workflow-filter {
+    display: flex;
+    align-items: end;
+    flex-wrap: wrap;
+    gap: 14px;
+  }
+  .workflow-filter .form-field {
+    flex: 1 1 180px;
+  }
+  .notification-link {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 10px;
+    border-radius: 10px;
+    color: var(--green);
+    font-size: 0.8rem;
+    border: 0;
+    background: transparent;
+    font-family: inherit;
+  }
+  .notification-link:hover {
+    background: var(--green-soft);
+  }
+  .notification-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    border-radius: 10px;
+    background: var(--green);
+    color: white;
+    font-size: 0.65rem;
+    padding-inline: 4px;
+  }
+  .notification-dropdown {
+    position: fixed;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: #fff;
+    color: var(--ink);
+    box-shadow: 0 14px 48px #12383129;
+    overflow: hidden;
+  }
+  .notification-dropdown-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 16px 16px 10px;
+    flex: none;
+  }
+  .notification-dropdown-heading h2 {
+    font-size: 1.1rem;
+    letter-spacing: -0.025em;
+  }
+  .notification-dropdown-heading p {
+    margin-top: 4px;
+    color: var(--muted);
+    font-size: 0.76rem;
+  }
+  .notification-icon-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    flex: none;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    color: var(--green);
+    background: transparent;
+  }
+  .notification-icon-button:hover:not(:disabled) {
+    background: var(--green-soft);
+  }
+  .notification-dropdown-tools {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 0 14px 10px;
+    border-bottom: 1px solid var(--line);
+    flex: none;
+  }
+  .notification-dropdown-tools button {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 8px 4px;
+    color: var(--green);
+    font: inherit;
+    font-size: 0.72rem;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+  }
+  .notification-dropdown button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  .notification-dropdown-content {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    min-height: 0;
+    flex: 1 1 auto;
+  }
+  .notification-dropdown-message {
+    padding: 24px 18px;
+    color: var(--muted);
+    font-size: 0.85rem;
+  }
+  .notification-dropdown-message button {
+    margin-top: 12px;
+    padding: 8px 12px;
+    background: var(--green-soft);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    color: var(--green);
+    font: inherit;
+  }
+  .notification-dropdown-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  .notification-dropdown-row {
+    display: flex;
+    align-items: start;
+    border-bottom: 1px solid #edf1eb;
+  }
+  .notification-dropdown-row:last-child {
+    border-bottom: 0;
+  }
+  .notification-dropdown-row.unread {
+    background: #f2f7ec;
+  }
+  .notification-item {
+    display: grid;
+    gap: 6px;
+    width: 100%;
+    min-width: 0;
+    padding: 15px 16px;
+    text-align: start;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    overflow-wrap: anywhere;
+  }
+  .notification-item:hover:not(:disabled) {
+    background: #eaf1e5;
+  }
+  .notification-item:focus-visible {
+    outline-offset: -3px;
+  }
+  .notification-item-title {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    font-size: 0.83rem;
+    font-weight: 700;
+  }
+  .notification-unread-dot {
+    width: 7px;
+    height: 7px;
+    flex: none;
+    border-radius: 50%;
+    background: var(--green);
+  }
+  .notification-item-body {
+    font-size: 0.78rem;
+    line-height: 1.6;
+    color: #53655b;
+    white-space: pre-line;
+  }
+  .notification-item time {
+    color: var(--muted);
+    font-size: 0.7rem;
+  }
+  .notification-mark-read {
+    margin: 9px 8px 0 -5px;
+  }
+  .notification-dropdown-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 14px;
+    border-top: 1px solid var(--line);
+    font-size: 0.76rem;
+    color: var(--muted);
+    flex: none;
+  }
+  .notification-dropdown-error {
+    padding: 9px 16px;
+    color: #873d31;
+    background: #fff4ee;
+    font-size: 0.77rem;
+    flex: none;
+  }
+  .admin-toolbar .notification-link {
+    color: var(--green);
+  }
+  .refund-detail-page dd {
+    overflow-wrap: anywhere;
+  }
+  .workflow-panel .button {
+    justify-self: start;
+    white-space: normal;
+    text-align: start;
+  }
+}
+@layer responsive {
+  @media (max-width: 760px) {
+    .notification-link {
+      padding: 8px;
+      gap: 4px;
+    }
+    .header-actions {
+      flex-wrap: wrap;
+    }
+    .workflow-heading .workflow-actions {
+      width: 100%;
+    }
+    .workflow-filter {
+      align-items: stretch;
+    }
+    .workflow-filter .form-field {
+      flex-basis: 100%;
+    }
+    .workflow-actions .button {
+      white-space: normal;
+    }
+    .admin-toolbar > div {
+      flex-wrap: wrap;
+    }
+  }
+}

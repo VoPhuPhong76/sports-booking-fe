@@ -4,6 +4,7 @@ import { session } from '@/shared/auth/session'
 import { requireCurrentUser } from '@/shared/auth/require-user'
 import { z } from 'zod'
 import { parseResponse, instantSchema } from '@/shared/api/schema'
+import { storageUrl } from './storage-url'
 
 const ticketSchema = z.object({
   uploadId: z.string().min(1),
@@ -59,11 +60,7 @@ export function putImage(
   onProgress: (percent: number) => void,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
-    const url = new URL(ticket.uploadUrl)
-    if (url.protocol !== 'https:' || !url.hostname.endsWith('.r2.cloudflarestorage.com')) {
-      reject(new ApiError(502, 'UPLOAD_INVALID_TARGET', 'Địa chỉ tải ảnh chưa hợp lệ.'))
-      return
-    }
+    storageUrl(ticket.uploadUrl)
     if (signal.aborted) {
       reject(new DOMException('Upload cancelled', 'AbortError'))
       return

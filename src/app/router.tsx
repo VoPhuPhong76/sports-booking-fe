@@ -157,6 +157,11 @@ export const router = createBrowserRouter([
                 lazy: () => import('@/features/recommendations/recommendation-settings-page'),
               },
               { path: 'reviews', lazy: () => import('@/features/identity/pages/reviews-page') },
+              { path: 'refunds', lazy: () => import('@/features/payments/pages/refunds-page') },
+              {
+                path: 'refunds/:id',
+                lazy: () => import('@/features/payments/pages/refund-detail-page'),
+              },
               {
                 path: 'bookings',
                 lazy: () => import('@/features/bookings/pages/managed-bookings-page'),

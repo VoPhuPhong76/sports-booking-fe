@@ -20,6 +20,8 @@ import { canAdmin } from '@/features/identity/access'
 import { SiteFooter } from './site-footer'
 import { NavigationEffects } from './navigation-effects'
 import { BrandLogo } from './brand-logo'
+import { NotificationCenter } from '@/features/notifications/notification-center'
+import { PendingBookingReminder } from '@/features/bookings/components/pending-booking-reminder'
 
 export function AppLayout() {
   const auth = useAuth()
@@ -117,13 +119,17 @@ export function AppLayout() {
             <small>TÌM SÂN, VÀO TRẬN</small>
           </Link>
           {navigation}
-          <div className="header-actions">{account}</div>
+          <div className="header-actions">
+            <NotificationCenter />
+            {account}
+          </div>
         </div>
       </header>
       <main id="main-content" tabIndex={-1}>
         <Outlet />
       </main>
       <SiteFooter user={auth.user} status={auth.status} />
+      <PendingBookingReminder />
       <NavigationEffects />
     </>
   )

@@ -8,6 +8,7 @@ import { useCourt } from '../queries'
 import { CourtBookingPanel } from '../components/court-booking-panel'
 import { assetUrl } from '@/shared/utils/assets'
 import { ErrorState, LoadingState } from '@/shared/components/page-state'
+import { CourtReviews } from '@/features/reviews/court-reviews'
 
 export function Component() {
   const { id = '' } = useParams()
@@ -68,6 +69,7 @@ export function Component() {
         </div>
       )}
       <CourtBookingPanel courtId={data.id} />
+      <CourtReviews key={data.id} courtId={data.id} ownerId={data.ownerId} />
       <div className="detail-columns">
         <section className="content-panel">
           <h2>Về sân</h2>

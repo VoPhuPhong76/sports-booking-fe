@@ -6,8 +6,15 @@ import {
   CalendarDays,
   CreditCard,
   Star,
+  RotateCcw,
 } from 'lucide-react'
 export const adminOperationalLinks = [
+  {
+    icon: RotateCcw,
+    path: '/admin/refunds',
+    title: 'Hoàn tiền',
+    description: 'Tạo, xử lý và ghi nhận hoàn tiền thủ công.',
+  },
   {
     icon: CalendarDays,
     path: '/admin/bookings',
