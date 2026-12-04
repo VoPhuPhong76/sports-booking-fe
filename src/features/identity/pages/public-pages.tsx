@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
+import { useWorkspace } from '@/shared/hooks/use-workspace'
 import { AuthPanel } from '../components/auth-panel'
 import { IdentityForm } from '../components/identity-form'
 import { passwordFields, profileFields } from '../components/form-fields'
@@ -137,6 +138,7 @@ export function ResendVerificationPage() {
   )
 }
 export function ForgotPasswordPage() {
+  const workspace = useWorkspace()
   const navigate = useNavigate()
   return (
     <AuthPanel title="Quên mật khẩu">
@@ -150,14 +152,15 @@ export function ForgotPasswordPage() {
         submitLabel="Gửi mã OTP"
         onSubmit={async (v) => {
           await forgotPassword(v.email)
-          navigate('/reset-password', { state: { email: v.email, requested: true } })
+          navigate(workspace.resetPassword, { state: { email: v.email, requested: true } })
         }}
       />
-      <Link to="/reset-password">Tôi đã có mã OTP</Link>
+      <Link to={workspace.resetPassword}>Tôi đã có mã OTP</Link>
     </AuthPanel>
   )
 }
 export function ResetPasswordPage() {
+  const workspace = useWorkspace()
   const location = useLocation()
   const [done, setDone] = useState(false)
   const initial = typeof location.state?.email === 'string' ? location.state.email : ''
@@ -184,7 +187,7 @@ export function ResetPasswordPage() {
               setDone(true)
             }}
           />
-          <Link to="/forgot-password">Yêu cầu mã OTP mới</Link>
+          <Link to={workspace.forgotPassword}>Yêu cầu mã OTP mới</Link>
         </>
       )}
     </AuthPanel>

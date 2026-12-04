@@ -1,0 +1,39 @@
+.admin-sign-in {
+  min-height: 100dvh;
+  display: grid;
+  align-items: center;
+  padding-block: 32px;
+  background: #f3f6f5;
+}
+.admin-recovery {
+  min-height: 100dvh;
+  padding-block: 40px;
+  background: #f3f6f5;
+}
+.admin-recovery .identity-auth {
+  max-width: 760px;
+}
+.admin-sign-in .auth-page {
+  margin-block: 0;
+  padding-top: 0;
+  gap: clamp(24px, 5vw, 72px);
+}
+.admin-sign-in .auth-story {
+  background: #123831;
+  color: #e5f0e8;
+  border-radius: 18px;
+  padding: clamp(24px, 4vw, 48px);
+}
+.admin-sign-in .auth-story h1,
+.admin-sign-in .auth-story .eyebrow {
+  color: #e5f0e8;
+}
+.admin-sign-in .auth-decoration {
+  opacity: 0.45;
+}
+.admin-sign-in .auth-story > p:not(.eyebrow) {
+  color: #c6dacf;
+}
+.admin-sign-in .back-link {
+  color: #c6dacf;
+}

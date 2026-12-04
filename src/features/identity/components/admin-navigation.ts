@@ -1,4 +1,32 @@
-import { Users, UserPlus, ShieldCheck, KeyRound } from 'lucide-react'
+import {
+  Users,
+  UserPlus,
+  ShieldCheck,
+  KeyRound,
+  CalendarDays,
+  CreditCard,
+  Star,
+} from 'lucide-react'
+export const adminOperationalLinks = [
+  {
+    icon: CalendarDays,
+    path: '/admin/bookings',
+    title: 'Booking',
+    description: 'Theo dõi lịch đặt sân và xử lý hủy theo quyền quản trị.',
+  },
+  {
+    icon: CreditCard,
+    path: '/admin/payments',
+    title: 'Thanh toán',
+    description: 'Tra cứu giao dịch, trạng thái thanh toán và hoàn tiền.',
+  },
+  {
+    icon: Star,
+    path: '/admin/reviews',
+    title: 'Đánh giá sân',
+    description: 'Kiểm tra nhận xét và quản lý nội dung công khai.',
+  },
+]
 export const adminLinks = [
   {
     icon: Users,

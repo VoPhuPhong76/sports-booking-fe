@@ -8,6 +8,28 @@ import { LoadingState } from '@/shared/components/page-state'
 
 export const router = createBrowserRouter([
   {
+    path: 'admin/forgot-password',
+    lazy: async () => ({
+      Component: (await import('@/features/identity/pages/public-pages')).ForgotPasswordPage,
+    }),
+    HydrateFallback: LoadingState,
+    ErrorBoundary: RouteError,
+  },
+  {
+    path: 'admin/reset-password',
+    lazy: async () => ({
+      Component: (await import('@/features/identity/pages/public-pages')).ResetPasswordPage,
+    }),
+    HydrateFallback: LoadingState,
+    ErrorBoundary: RouteError,
+  },
+  {
+    path: 'admin/login',
+    lazy: () => import('@/features/auth/pages/login-page'),
+    HydrateFallback: LoadingState,
+    ErrorBoundary: RouteError,
+  },
+  {
     Component: AppLayout,
     HydrateFallback: LoadingState,
     ErrorBoundary: RouteError,
@@ -55,6 +77,10 @@ export const router = createBrowserRouter([
         Component: ProtectedRoute,
         children: [
           { path: 'account', lazy: () => import('@/features/auth/pages/account-page') },
+          {
+            path: 'notifications',
+            element: <Navigate to="/" replace />,
+          },
           {
             path: 'account/security',
             lazy: () => import('@/features/identity/pages/security-page'),
@@ -131,8 +157,39 @@ export const router = createBrowserRouter([
                 lazy: () => import('@/features/recommendations/recommendation-settings-page'),
               },
               { path: 'reviews', lazy: () => import('@/features/identity/pages/reviews-page') },
+              {
+                path: 'bookings',
+                lazy: () => import('@/features/bookings/pages/managed-bookings-page'),
+              },
+              {
+                path: 'bookings/:id',
+                lazy: () => import('@/features/bookings/pages/booking-detail-page'),
+              },
+              {
+                path: 'payments',
+                lazy: () => import('@/features/payments/pages/managed-payments-page'),
+              },
+              {
+                path: 'payments/:id',
+                lazy: () => import('@/features/payments/pages/payment-detail-page'),
+              },
             ],
           },
+          {
+            element: <ProtectedRoute permissions={['USER_READ_SELF']} />,
+            children: [
+              { path: 'account', lazy: () => import('@/features/auth/pages/account-page') },
+            ],
+          },
+          {
+            path: 'account/security',
+            lazy: () => import('@/features/identity/pages/security-page'),
+          },
+          {
+            path: 'notifications',
+            element: <Navigate to="/admin" replace />,
+          },
+          { path: '403', lazy: () => import('@/pages/forbidden-page') },
           {
             element: <ProtectedRoute permissions={['USER_READ']} />,
             children: [
@@ -166,6 +223,7 @@ export const router = createBrowserRouter([
               },
             ],
           },
+          { path: '*', lazy: () => import('@/pages/not-found-page') },
         ],
       },
     ],

@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router'
 import { LogOut } from 'lucide-react'
 import { logout } from '@/features/auth/api'
 import { Button } from './button'
-export function LogoutButton() {
+export function LogoutButton({ redirectTo = '/' }: { redirectTo?: string }) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const [loggingOut, setLoggingOut] = useState(false)
@@ -19,7 +19,7 @@ export function LogoutButton() {
     } finally {
       queryClient.clear()
       setLoggingOut(false)
-      navigate('/', { replace: true })
+      navigate(redirectTo, { replace: true })
     }
   }
 

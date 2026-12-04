@@ -207,10 +207,65 @@ async function mockApi(page: Page, roles = ['CUSTOMER'], anonymous = false) {
   return { requests, state, last }
 }
 
+for (const kind of ['bookings', 'payments'] as const) {
+  test(`${kind} filters retain focus, previous rows and form state through history`, async ({
+    page,
+  }) => {
+    await mockApi(page, ['PROVIDER'])
+    let release: (() => void) | undefined
+    const pending = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const status = kind === 'bookings' ? 'CONFIRMED' : 'SUCCEEDED'
+    await page.route(`**/api/v1/${kind}?**`, async (route) => {
+      if (!new URL(route.request().url()).searchParams.has('status')) return route.fallback()
+      await pending
+      return route.fulfill({
+        json: envelope({
+          items: [kind === 'bookings' ? booking : payment],
+          pagination: {
+            page: 0,
+            size: 20,
+            totalElements: 1,
+            totalPages: 1,
+            hasNext: false,
+            hasPrevious: false,
+          },
+        }),
+      })
+    })
+    await page.goto(`/management/${kind}`)
+    const region = page.getByRole('region', {
+      name: kind === 'bookings' ? 'Kết quả lịch đặt sân' : 'Kết quả thanh toán',
+      exact: true,
+    })
+    await expect(region.locator('.booking-card')).toHaveCount(1)
+    const customer = page.getByLabel('ID khách hàng', { exact: true })
+    const input = await customer.elementHandle()
+    await page.getByLabel('Trạng thái', { exact: true }).selectOption(status)
+    await customer.fill(userId)
+    await customer.press('Enter')
+    await expect(region.getByRole('status').first()).toContainText('Đang hiển thị kết quả trước đó')
+    await expect(customer).toBeFocused()
+    expect(await input!.evaluate((element) => element.isConnected)).toBe(true)
+    await expect(region.locator('.booking-card')).toHaveCount(1)
+    release!()
+    await expect(region.locator('.booking-results-count')).toContainText(/^1\s/)
+    await expect(customer).toBeFocused()
+    await page.goBack()
+    await expect(customer).toHaveValue('')
+    await expect(page.getByLabel('Trạng thái', { exact: true })).toHaveValue('')
+    await page.goForward()
+    await expect(customer).toHaveValue(userId)
+    await expect(page.getByLabel('Trạng thái', { exact: true })).toHaveValue(status)
+    expect(await input!.evaluate((element) => element.isConnected)).toBe(true)
+  })
+}
+
 test('personal history pins customer scope even with multiple roles and ignores a forged customer filter', async ({
   page,
 }) => {
-  const api = await mockApi(page, ['CUSTOMER', 'PROVIDER', 'ADMIN'])
+  const api = await mockApi(page, ['CUSTOMER', 'PROVIDER'])
   await page.goto('/payments?customerId=' + otherCustomer)
   await expect(page.getByRole('heading', { name: 'Lịch sử thanh toán' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Xem thanh toán', exact: true })).toBeVisible()
@@ -320,6 +375,10 @@ for (const role of ['PROVIDER', 'ADMIN']) {
     const api = await mockApi(page, [role])
     await page.goto('/management/bookings')
     await expect(page.getByRole('heading', { name: 'Quản lý booking' })).toBeVisible()
+    if (role === 'ADMIN') {
+      await expect(page).toHaveURL('/admin/bookings')
+      await expect(page.locator('.site-header, .site-footer')).toHaveCount(0)
+    }
     await page.getByRole('textbox', { name: 'ID khách hàng', exact: true }).fill(userId)
     await page.getByRole('textbox', { name: 'ID sân', exact: true }).fill(courtId)
     await page.getByLabel('Ngày chơi', { exact: true }).fill('2026-11-05')
@@ -332,6 +391,7 @@ for (const role of ['PROVIDER', 'ADMIN']) {
     const filteredUrl = page.url()
     await page.getByRole('link', { name: 'Xem chi tiết', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Chi tiết đặt sân' })).toBeVisible()
+    if (role === 'ADMIN') await expect(page).toHaveURL('/admin/bookings/' + bookingId)
     await page.getByRole('button', { name: 'Hủy lượt đặt sân', exact: true }).click()
     await page.getByRole('textbox', { name: 'Lý do hủy' }).fill('Đổi lịch thi đấu')
     await page.getByRole('button', { name: 'Xác nhận hủy', exact: true }).click()
@@ -340,7 +400,9 @@ for (const role of ['PROVIDER', 'ADMIN']) {
     await expect(page).toHaveURL(filteredUrl)
     await expect(page.getByRole('article').getByText('Đã hủy', { exact: true })).toBeVisible()
     await page
-      .getByRole('navigation', { name: 'Quản lý đặt sân và thanh toán' })
+      .getByRole('navigation', {
+        name: role === 'ADMIN' ? 'Quản trị hệ thống' : 'Quản lý đặt sân và thanh toán',
+      })
       .getByRole('link', { name: 'Thanh toán', exact: true })
       .click()
     await expect(page.getByRole('heading', { name: 'Quản lý thanh toán' })).toBeVisible()
@@ -350,6 +412,10 @@ for (const role of ['PROVIDER', 'ADMIN']) {
     await expect.poll(() => api.last('/payments')?.get('customerId')).toBe(otherCustomer)
     await page.getByRole('link', { name: 'Xem thanh toán', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Chi tiết thanh toán' })).toBeVisible()
+    if (role === 'ADMIN') {
+      await expect(page).toHaveURL('/admin/payments/' + paymentId)
+      await expect(page.locator('.site-header, .site-footer')).toHaveCount(0)
+    }
     await expect(page.getByRole('button', { name: 'Tiếp tục thanh toán' })).toHaveCount(0)
   })
 }
@@ -417,7 +483,7 @@ for (const width of [390, 1280]) {
     page,
   }, testInfo) => {
     await page.setViewportSize({ width, height: 900 })
-    await mockApi(page, ['CUSTOMER', 'PROVIDER', 'ADMIN'])
+    await mockApi(page, ['CUSTOMER', 'PROVIDER'])
     for (const [name, path, heading] of [
       ['history', '/payments', 'Lịch sử thanh toán'],
       ['detail', '/payments/' + paymentId, 'Chi tiết thanh toán'],
