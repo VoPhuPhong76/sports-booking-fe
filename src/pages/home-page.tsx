@@ -12,6 +12,8 @@ import {
 import { useSports } from '@/features/courts/queries'
 import { assetUrl } from '@/shared/utils/assets'
 import { SportPicker } from '@/features/courts/components/sport-picker'
+import { CityPicker } from '@/features/courts/components/city-picker'
+import { courtSearchParams } from '@/features/courts/search-filters'
 import { FinderField } from '@/shared/components/finder-field'
 import { Button } from '@/shared/components/button'
 import heroPhoto from '@/assets/home/court-hero.webp'
@@ -49,13 +51,7 @@ export function Component() {
 
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const form = new FormData(event.currentTarget)
-    const params = new URLSearchParams()
-    for (const field of ['keyword', 'sportId']) {
-      const value = String(form.get(field) ?? '').trim()
-      if (value) params.set(field, value)
-    }
-    navigate({ pathname: '/courts', search: params.toString() })
+    navigate({ pathname: '/courts', search: courtSearchParams(event.currentTarget).toString() })
   }
 
   return (
@@ -88,6 +84,7 @@ export function Component() {
             placeholder="Nhập tên sân hoặc địa điểm"
           />
         </FinderField>
+        <CityPicker id="home-city" />
         <SportPicker
           id="home-sport"
           sports={sports.data}

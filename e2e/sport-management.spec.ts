@@ -53,7 +53,10 @@ test('admin creates, filters and deactivates sports, with clear feedback when de
 
   await signIn(page)
   await page.goto('/admin')
-  await page.getByRole('link', { name: 'Môn thể thao' }).click()
+  await page
+    .getByRole('navigation', { name: 'Quản trị hệ thống' })
+    .getByRole('link', { name: 'Quản lý môn thể thao' })
+    .click()
   await expect(page).toHaveURL(/\/admin\/sports$/)
   await page.getByRole('button', { name: 'Thêm môn' }).click()
   await page.getByLabel('Mã môn', { exact: true }).fill('PICKLEBALL')

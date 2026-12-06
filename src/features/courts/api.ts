@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import { parseResponse } from '@/shared/api/schema'
 import {
   sportsSchema,
@@ -25,6 +26,10 @@ function queryString(filters: CourtFilters) {
 }
 
 export const courtsApi = {
+  cities: (signal?: AbortSignal) =>
+    apiRequest<string[]>('/courts/cities', { auth: false, signal }).then((data) =>
+      parseResponse(z.array(z.string()), data),
+    ),
   sports: (signal?: AbortSignal) =>
     apiRequest<Sport[]>('/sports', { auth: false, signal }).then((data) =>
       parseResponse(sportsSchema, data),
