@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { courtImagesApi } from '@/features/courts/image-api'
 import { useSports } from '@/features/courts/queries'
+import { usePageLoading } from '@/shared/hooks/use-page-loading'
 import type { Court, CourtImage, Sport } from '@/features/courts/types'
 import { ApiError } from '@/shared/api/errors'
 import { withCurrentUser } from '@/shared/auth/require-user'
@@ -29,7 +30,7 @@ import {
   CardTitle,
   ErrorState,
   Input,
-  LoadingState,
+  SectionLoadingState,
   Select,
   Textarea,
   toast,
@@ -122,6 +123,7 @@ export function Component() {
 function EditCourtPage({ courtId }: { courtId: string }) {
   const courtQuery = useOwnedCourt(courtId)
   const sportsQuery = useSports()
+  usePageLoading(courtQuery.isLoading || sportsQuery.isLoading)
 
   return (
     <section className="provider-stack" aria-label="Chỉnh sửa thông tin sân">
@@ -131,7 +133,7 @@ function EditCourtPage({ courtId }: { courtId: string }) {
         </Link>
       </div>
 
-      {courtQuery.isPending && <LoadingState label="Đang tải thông tin sân…" />}
+      {courtQuery.isPending && <SectionLoadingState label="Đang tải thông tin sân…" />}
       {courtQuery.isError && (
         <ErrorState
           title="Chưa tải được thông tin sân"

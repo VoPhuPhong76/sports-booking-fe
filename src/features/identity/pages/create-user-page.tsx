@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
 import { useAuth } from '@/shared/auth/use-auth'
-import { ErrorState, LoadingState } from '@/shared/components/page-state'
+import { ErrorState, SectionLoadingState } from '@/shared/components/page-state'
+import { usePageLoading } from '@/shared/hooks/use-page-loading'
 import { ApiError } from '@/shared/api/errors'
 import { IdentityForm } from '../components/identity-form'
 import { profileFields } from '../components/form-fields'
@@ -24,6 +25,7 @@ export function Component() {
     queryFn: ({ signal }) => identityApi.roles(signal),
     enabled: can(user, 'ROLE_READ'),
   })
+  usePageLoading(roles.isLoading)
   return (
     <div className="identity-stack">
       <h1>Tạo người dùng</h1>
@@ -34,7 +36,7 @@ export function Component() {
       {!can(user, 'ROLE_READ') ? (
         <p role="alert">Bạn cần quyền xem vai trò để lựa chọn vai trò cho tài khoản mới.</p>
       ) : roles.isPending ? (
-        <LoadingState />
+        <SectionLoadingState label="Đang tải danh sách vai trò…" />
       ) : roles.isError ? (
         <ErrorState
           error={roles.error}

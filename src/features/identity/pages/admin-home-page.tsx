@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { usePageLoading } from '@/shared/hooks/use-page-loading'
 import { useQuery } from '@tanstack/react-query'
 import { identityApi } from '../api'
 import { ArrowUpRight } from 'lucide-react'
@@ -24,6 +25,7 @@ export function Component() {
     queryFn: ({ signal }) => identityApi.roles(signal),
     enabled: can(user, 'ROLE_READ'),
   })
+  usePageLoading(bookings.isLoading || payments.isLoading || users.isLoading || roles.isLoading)
   return (
     <section className="identity-stack">
       <h1>Quản trị hệ thống</h1>

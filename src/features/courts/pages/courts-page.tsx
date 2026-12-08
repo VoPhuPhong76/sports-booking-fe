@@ -1,4 +1,5 @@
 import type { FormEvent } from 'react'
+import { usePageLoading } from '@/shared/hooks/use-page-loading'
 import { CourtRecommendations } from '@/features/recommendations/court-recommendations'
 import { useFilterDraft, useFilterParams } from '@/shared/hooks/use-filter-params'
 import { Search } from 'lucide-react'
@@ -22,6 +23,7 @@ export function Component() {
   })
   const page = readPage(params.get('page'))
   const sports = useSports()
+  usePageLoading(sports.isLoading)
   const filterValues = {
     keyword: params.get('keyword'),
     city: params.get('city'),
@@ -100,6 +102,7 @@ export function Component() {
       )}
       <CourtRecommendations city={params.get('city') || ''} sportId={params.get('sportId') || ''} />
       <ResultsRegion
+        fullPage
         label="Kết quả tìm sân"
         layout="courts"
         pending={courts.isPending}

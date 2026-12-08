@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { usePageLoading } from '@/shared/hooks/use-page-loading'
 import { Link, useNavigate } from 'react-router'
 import {
   CalendarCheck2,
@@ -45,6 +46,7 @@ export function Component() {
   const [params, setParams] = useFilterParams()
   const page = readPage(params.get('page'))
   const query = useOwnedCourts(page)
+  usePageLoading(query.isLoading)
 
   const [keyword, setKeyword] = useState('')
   const [statusFilter, setStatusFilter] = useState('')

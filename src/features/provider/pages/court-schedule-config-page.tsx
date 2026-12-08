@@ -4,7 +4,17 @@ import { ArrowLeft, CalendarOff, Clock3, Coins, ExternalLink } from 'lucide-reac
 import { bookingDate, scheduleDate } from '@/features/courts/schedule'
 import { session } from '@/shared/auth/session'
 import { useAuth } from '@/shared/auth/use-auth'
-import { Badge, ErrorState, SkeletonGroup, Tab, TabList, TabPanel, Tabs } from '@/shared/components'
+import {
+  Badge,
+  ErrorState,
+  LoadingState,
+  SkeletonGroup,
+  Tab,
+  TabList,
+  TabPanel,
+  Tabs,
+} from '@/shared/components'
+import { useInitialLoading } from '@/shared/hooks/use-initial-loading'
 import { useNow } from '@/shared/hooks/use-now'
 import { CourtClosuresPanel } from '../components/court-closures-panel'
 import { CourtWorkspaceTabs } from '../components/court-workspace-tabs'
@@ -12,7 +22,12 @@ import { OperatingHoursEditor } from '../components/operating-hours-editor'
 import { PriceRulesEditor } from '../components/price-rules-editor'
 import { PublishCourtButton } from '../components/publish-court-button'
 import { courtStatusBadgeMap } from '../court-form'
-import { useCourtOperatingHours, useCourtPriceRules, useOwnedCourt } from '../queries'
+import {
+  useCourtClosures,
+  useCourtOperatingHours,
+  useCourtPriceRules,
+  useOwnedCourt,
+} from '../queries'
 
 type ScheduleConfigTab = 'hours' | 'prices' | 'closures'
 
@@ -44,6 +59,12 @@ function CourtScheduleConfig({ courtId }: { courtId: string }) {
   const courtQuery = useOwnedCourt(courtId)
   const hoursQuery = useCourtOperatingHours(courtId)
   const priceRulesQuery = useCourtPriceRules(courtId)
+  const closuresQuery = useCourtClosures(activeTab === 'closures' ? courtId : '', closureDate)
+  const activeQuery =
+    activeTab === 'prices' ? priceRulesQuery : activeTab === 'closures' ? closuresQuery : hoursQuery
+  const initialLoading = useInitialLoading(
+    courtQuery.isPending || Boolean(courtQuery.data && activeQuery.isPending),
+  )
 
   function handleTabChange(nextTab: string) {
     const normalized = readTab(nextTab)
@@ -54,6 +75,8 @@ function CourtScheduleConfig({ courtId }: { courtId: string }) {
       return next
     })
   }
+
+  if (initialLoading) return <LoadingState fullPage label="Đang tải cấu hình lịch sân…" />
 
   return (
     <section className="provider-stack" aria-label="Cấu hình giờ mở cửa, giá và đóng cửa sân">

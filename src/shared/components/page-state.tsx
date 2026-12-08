@@ -1,16 +1,38 @@
-import { AlertCircle, LoaderCircle, RotateCw, SearchX } from 'lucide-react'
+import { AlertCircle, RotateCw, SearchX } from 'lucide-react'
 import { errorMessage } from '@/shared/api/errors'
+import { usePageLoading } from '@/shared/hooks/use-page-loading'
 import { Button } from './button'
+import { SkeletonGroup } from './composite/skeleton'
 
-export function LoadingState({ label = 'Đang tải…' }: { label?: string }) {
+export function LoadingState({
+  label = 'Đang tải…',
+  fullPage = true,
+}: {
+  label?: string
+  fullPage?: boolean
+}) {
+  const handled = usePageLoading(fullPage)
+  if (handled) return null
+
   return (
-    <div className="page-state" role="status">
-      <span className="state-symbol">
-        <LoaderCircle className="spin" size={23} aria-hidden="true" />
+    <div className="page-state loading-state" role="status">
+      <span className="loading-dots" aria-hidden="true">
+        <span />
+        <span />
+        <span />
+        <span />
       </span>
       <p>{label}</p>
     </div>
   )
+}
+
+export function FullPageLoadingState() {
+  return <LoadingState fullPage />
+}
+
+export function SectionLoadingState({ label = 'Đang tải nội dung…' }: { label?: string }) {
+  return <SkeletonGroup label={label} />
 }
 
 export function ErrorState({

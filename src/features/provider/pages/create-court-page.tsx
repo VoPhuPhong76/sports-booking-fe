@@ -12,7 +12,7 @@ import {
   CardTitle,
   ErrorState,
   Input,
-  LoadingState,
+  SectionLoadingState,
   Select,
   Textarea,
   toast,
@@ -20,11 +20,13 @@ import {
 import { CourtAmenitiesEditor } from '../components/court-amenities-editor'
 import { COURT_LIMITS, validateCourtFields } from '../court-form'
 import { useCreateCourt } from '../queries'
+import { usePageLoading } from '@/shared/hooks/use-page-loading'
 
 export function Component() {
   const sports = useSports()
   const navigate = useNavigate()
   const create = useCreateCourt()
+  usePageLoading(sports.isLoading)
 
   const [sportId, setSportId] = useState('')
   const [name, setName] = useState('')
@@ -86,7 +88,7 @@ export function Component() {
         </p>
       </div>
 
-      {sports.isPending && <LoadingState label="Đang tải môn thể thao…" />}
+      {sports.isPending && <SectionLoadingState label="Đang tải môn thể thao…" />}
       {sports.isError && <ErrorState error={sports.error} onRetry={() => void sports.refetch()} />}
       {sports.data?.length === 0 && (
         <p className="muted">Chưa có môn thể thao đang hoạt động để tạo sân.</p>

@@ -7,12 +7,14 @@ import { ArrowLeft, MapPin, Check, ListChecks } from 'lucide-react'
 import { useCourt } from '../queries'
 import { CourtBookingPanel } from '../components/court-booking-panel'
 import { assetUrl } from '@/shared/utils/assets'
-import { ErrorState, LoadingState } from '@/shared/components/page-state'
+import { ErrorState, SectionLoadingState } from '@/shared/components/page-state'
+import { usePageLoading } from '@/shared/hooks/use-page-loading'
 import { CourtReviews } from '@/features/reviews/court-reviews'
 
 export function Component() {
   const { id = '' } = useParams()
   const court = useCourt(id)
+  usePageLoading(court.isLoading)
   const courtId = court.data?.id
   const { user } = useAuth()
   const customerId = user?.roles.includes('CUSTOMER') ? user.id : undefined
@@ -25,7 +27,7 @@ export function Component() {
       .catch(() => {})
     return () => controller.abort()
   }, [courtId, customerId, client])
-  if (court.isPending) return <LoadingState label="Đang tải thông tin sân…" />
+  if (court.isPending) return <SectionLoadingState label="Đang tải thông tin sân…" />
   if (court.isError)
     return (
       <div className="container page-container">

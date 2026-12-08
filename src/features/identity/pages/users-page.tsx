@@ -50,6 +50,7 @@ export function Component() {
         </select>
       </div>
       <ResultsRegion
+        fullPage
         label="Danh sách người dùng"
         layout="table"
         pending={query.isPending}

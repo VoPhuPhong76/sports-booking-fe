@@ -341,7 +341,7 @@ test('unknown routes remain usable after an uncertain refresh signs out', async 
   })
   await expireSharedAccessToken(page)
   await page.reload()
-  await expect(page.getByText('Đang khôi phục phiên…', { exact: true })).toBeVisible()
+  await expect(page.locator('.page-loading-overlay').getByRole('status')).toHaveText('Đang tải…')
   await expect(page.getByRole('link', { name: /^Đăng nhập/ })).toHaveCount(0)
   release()
   await expect(page.getByRole('link', { name: 'Đăng nhập', exact: true })).toBeVisible()

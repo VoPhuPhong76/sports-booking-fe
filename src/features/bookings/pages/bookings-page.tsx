@@ -1,6 +1,7 @@
 import { type FormEvent } from 'react'
 import { Link, useLocation } from 'react-router'
 import { useFilterDraft, useFilterParams } from '@/shared/hooks/use-filter-params'
+import { usePageLoading } from '@/shared/hooks/use-page-loading'
 import { ArrowRight, CalendarDays, RefreshCw, SlidersHorizontal } from 'lucide-react'
 import { Button } from '@/shared/components/button'
 import { EmptyState, ErrorState } from '@/shared/components/page-state'
@@ -44,6 +45,7 @@ export function BookingListPage({ managed = false }: { managed?: boolean }) {
     managed && !problem,
   )
   const bookings = managed ? management : mine
+  usePageLoading(bookings.isLoading)
   const draft = useFilterDraft({
     status: status || '',
     date: date || '',

@@ -48,6 +48,7 @@ export function Component() {
         </Button>
       </form>
       <ResultsRegion
+        fullPage
         label="Danh sách quyền"
         layout="table"
         pending={query.isPending}

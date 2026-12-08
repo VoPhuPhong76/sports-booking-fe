@@ -1,4 +1,5 @@
 import type { FormEvent } from 'react'
+import { usePageLoading } from '@/shared/hooks/use-page-loading'
 import { Link, useNavigate } from 'react-router'
 import {
   ArrowDownRight,
@@ -47,6 +48,7 @@ const suggestedSports = [
 export function Component() {
   const navigate = useNavigate()
   const sports = useSports()
+  usePageLoading(sports.isLoading)
   const choices = sports.data ?? (sports.isError ? suggestedSports : [])
 
   function search(event: FormEvent<HTMLFormElement>) {

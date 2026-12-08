@@ -2,7 +2,8 @@ import type { FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '@/shared/auth/use-auth'
 import { Button } from '@/shared/components/button'
-import { ErrorState, LoadingState } from '@/shared/components/page-state'
+import { ErrorState, SectionLoadingState } from '@/shared/components/page-state'
+import { usePageLoading } from '@/shared/hooks/use-page-loading'
 import {
   getRecommendationSettings,
   saveRecommendationSettings,
@@ -19,6 +20,7 @@ export function Component() {
     queryFn: ({ signal }) => getRecommendationSettings(signal, userId),
     enabled: Boolean(userId),
   })
+  usePageLoading(settings.isLoading)
   const save = useMutation({
     mutationFn: (values: RecommendationSettings) => saveRecommendationSettings(values, userId),
     onSuccess: async (values) => {
@@ -47,7 +49,7 @@ export function Component() {
       <div className="page-heading">
         <h1>Cấu hình gợi ý sân</h1>
       </div>
-      {settings.isPending && <LoadingState label="Đang tải cấu hình…" />}
+      {settings.isPending && <SectionLoadingState label="Đang tải cấu hình…" />}
       {settings.isError && (
         <ErrorState error={settings.error} onRetry={() => void settings.refetch()} />
       )}

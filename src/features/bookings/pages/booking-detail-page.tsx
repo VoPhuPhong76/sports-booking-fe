@@ -10,7 +10,8 @@ import { paymentStatusLabels, refundStatusLabels } from '@/features/payments/pre
 import { ApiError } from '@/shared/api/errors'
 import { useAuth } from '@/shared/auth/use-auth'
 import { Button } from '@/shared/components/button'
-import { ErrorState, LoadingState } from '@/shared/components/page-state'
+import { ErrorState, SectionLoadingState } from '@/shared/components/page-state'
+import { usePageLoading } from '@/shared/hooks/use-page-loading'
 import { useNow } from '@/shared/hooks/use-now'
 import { formatMoney } from '@/shared/utils/format'
 import { recordReturnPath } from '@/shared/utils/record-filters'
@@ -27,6 +28,7 @@ import { useWorkspace } from '@/shared/hooks/use-workspace'
 function CourtSlots({ courtId, slots }: { courtId: string; slots: BookingSlot[] }) {
   const workspace = useWorkspace()
   const court = useCourt(courtId)
+  usePageLoading(court.isLoading)
   return (
     <section className="booking-court-group" aria-label="Sân và khung giờ đã đặt">
       {court.data ? (
@@ -84,6 +86,7 @@ function BookingPayments({
 }) {
   const workspace = useWorkspace()
   const payments = useBookingPayments(booking.id)
+  usePageLoading(payments.isLoading)
   return (
     <section
       className="content-panel booking-payment-panel"
@@ -91,7 +94,7 @@ function BookingPayments({
     >
       <CreditCard size={22} aria-hidden="true" />
       <h2 id="booking-payments-title">Thanh toán</h2>
-      {payments.isPending && <LoadingState label="Đang tải thông tin thanh toán…" />}
+      {payments.isPending && <SectionLoadingState label="Đang tải thông tin thanh toán…" />}
       {payments.isError && (
         <ErrorState
           error={payments.error}
@@ -154,6 +157,7 @@ export function Component() {
   const auth = useAuth()
   const location = useLocation()
   const booking = useBooking(id)
+  usePageLoading(booking.isLoading)
   const client = useQueryClient()
   const now = useNow()
   const [cancelOpen, setCancelOpen] = useState(false)
@@ -183,7 +187,7 @@ export function Component() {
       : backPath.startsWith('/payments')
         ? 'Lịch sử thanh toán'
         : 'Lịch đặt của tôi'
-  if (booking.isPending) return <LoadingState label="Đang tải lượt đặt sân…" />
+  if (booking.isPending) return <SectionLoadingState label="Đang tải lượt đặt sân…" />
   if (!booking.data)
     return (
       <div className="container page-container">

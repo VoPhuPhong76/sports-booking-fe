@@ -4,7 +4,7 @@ import { PaymentReturnRedirect } from '@/features/payments/components/payment-re
 import { AppLayout } from '@/shared/components/app-layout'
 import { ProtectedRoute } from '@/features/auth/components/protected-route'
 import { RouteError } from './route-error'
-import { LoadingState } from '@/shared/components/page-state'
+import { FullPageLoadingState } from '@/shared/components/page-state'
 
 export const router = createBrowserRouter([
   {
@@ -12,7 +12,7 @@ export const router = createBrowserRouter([
     lazy: async () => ({
       Component: (await import('@/features/identity/pages/public-pages')).ForgotPasswordPage,
     }),
-    HydrateFallback: LoadingState,
+    HydrateFallback: FullPageLoadingState,
     ErrorBoundary: RouteError,
   },
   {
@@ -20,18 +20,18 @@ export const router = createBrowserRouter([
     lazy: async () => ({
       Component: (await import('@/features/identity/pages/public-pages')).ResetPasswordPage,
     }),
-    HydrateFallback: LoadingState,
+    HydrateFallback: FullPageLoadingState,
     ErrorBoundary: RouteError,
   },
   {
     path: 'admin/login',
     lazy: () => import('@/features/auth/pages/login-page'),
-    HydrateFallback: LoadingState,
+    HydrateFallback: FullPageLoadingState,
     ErrorBoundary: RouteError,
   },
   {
     Component: AppLayout,
-    HydrateFallback: LoadingState,
+    HydrateFallback: FullPageLoadingState,
     ErrorBoundary: RouteError,
     children: [
       { index: true, lazy: () => import('@/pages/home-page') },
@@ -130,7 +130,7 @@ export const router = createBrowserRouter([
     ],
   },
   {
-    HydrateFallback: LoadingState,
+    HydrateFallback: FullPageLoadingState,
     ErrorBoundary: RouteError,
     element: <ProtectedRoute roles={['PROVIDER']} />,
     children: [
@@ -195,7 +195,7 @@ export const router = createBrowserRouter([
     ],
   },
   {
-    HydrateFallback: LoadingState,
+    HydrateFallback: FullPageLoadingState,
     ErrorBoundary: RouteError,
     element: <ProtectedRoute adminWorkspace />,
     children: [

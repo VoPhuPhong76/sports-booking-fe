@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import { Button } from '@/shared/components/button'
-import { EmptyState, ErrorState, LoadingState } from '@/shared/components/page-state'
+import { EmptyState, ErrorState, SectionLoadingState } from '@/shared/components/page-state'
+import { usePageLoading } from '@/shared/hooks/use-page-loading'
 import { useFilterDraft, useFilterParams } from '@/shared/hooks/use-filter-params'
 import { readPage, formatMoney } from '@/shared/utils/format'
 import {
@@ -42,6 +43,7 @@ export function Component() {
     },
     !problem,
   )
+  usePageLoading(query.isLoading)
   const draft = useFilterDraft({
     paymentId: params.get('paymentId') || '',
     paymentTransactionId: params.get('paymentTransactionId') || '',
@@ -124,7 +126,7 @@ export function Component() {
       {problem ? (
         <p role="alert">{problem}</p>
       ) : query.isPending ? (
-        <LoadingState label="Đang tải hoàn tiền…" />
+        <SectionLoadingState label="Đang tải hoàn tiền…" />
       ) : query.isError ? (
         <ErrorState error={query.error} onRetry={() => void query.refetch()} />
       ) : (

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { usePageLoading } from '@/shared/hooks/use-page-loading'
 import { Link } from 'react-router'
 import {
   AlertCircle,
@@ -73,6 +74,14 @@ export function Component() {
   const pendingBookings = useBookings({ status: 'PENDING_PAYMENT', page: 0, size: 1 })
   const succeededPayments = usePayments({ status: 'SUCCEEDED', page: 0, size: 1 })
   const recentPayments = usePayments({ page: 0, size: 5 })
+  usePageLoading(
+    courts.isLoading ||
+      todayBookings.isLoading ||
+      heldBookings.isLoading ||
+      pendingBookings.isLoading ||
+      succeededPayments.isLoading ||
+      recentPayments.isLoading,
+  )
 
   const completeBooking = useCompleteBooking()
   const [completingTarget, setCompletingTarget] = useState<Booking | null>(null)

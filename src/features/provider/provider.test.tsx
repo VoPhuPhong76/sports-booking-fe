@@ -91,6 +91,14 @@ const emptyPagination = {
 
 let client: QueryClient
 
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((done) => {
+    resolve = done
+  })
+  return { promise, resolve }
+}
+
 function renderProvider(initialPath: string) {
   const router = createMemoryRouter(
     [
@@ -854,6 +862,154 @@ describe('Provider Workspace & API Flows', () => {
     } finally {
       vi.unstubAllGlobals()
     }
+  })
+
+  it('keeps one initial schedule loader until all data settles, then loads only changed sections', async () => {
+    const user = userEvent.setup()
+    const owned = deferred<Awaited<ReturnType<typeof courtsApi.owned>>>()
+    const availability = deferred<Awaited<ReturnType<typeof courtsApi.availability>>>()
+    const closures = deferred<Awaited<ReturnType<typeof providerApi.getClosures>>>()
+    vi.mocked(courtsApi.owned).mockReturnValueOnce(owned.promise)
+    const availabilitySpy = vi
+      .spyOn(courtsApi, 'availability')
+      .mockReturnValue(availability.promise)
+    vi.mocked(providerApi.getClosures).mockReturnValue(closures.promise)
+
+    const { container } = renderProvider(
+      `/provider/schedule?courtId=${sampleCourts[0].id}&date=2026-12-08`,
+    )
+    expect(screen.getByText('Đang tải lịch sân…')).toBeInTheDocument()
+    expect(container.querySelectorAll('.loading-dots')).toHaveLength(1)
+    expect(screen.queryByLabelText('Chọn sân')).not.toBeInTheDocument()
+
+    await act(async () => owned.resolve({ items: sampleCourts, pagination: emptyPagination }))
+    await waitFor(() => expect(availabilitySpy).toHaveBeenCalled())
+    await waitFor(() => expect(providerApi.getClosures).toHaveBeenCalled())
+    expect(container.querySelectorAll('.loading-dots')).toHaveLength(1)
+    expect(
+      screen.queryByRole('status', { name: 'Đang tải lịch đóng cửa…' }),
+    ).not.toBeInTheDocument()
+
+    const emptyAvailability = {
+      courtId: sampleCourts[0].id,
+      date: '2026-12-08',
+      currency: 'VND',
+      slots: [],
+    }
+    await act(async () => availability.resolve(emptyAvailability))
+    expect(screen.getByText('Đang tải lịch sân…')).toBeInTheDocument()
+    await act(async () => closures.resolve([]))
+    expect(
+      await screen.findByRole('heading', { name: 'Lịch sân & Khung giờ theo ngày' }),
+    ).toBeInTheDocument()
+    expect(container.querySelectorAll('.loading-dots')).toHaveLength(0)
+
+    const nextAvailability = deferred<Awaited<ReturnType<typeof courtsApi.availability>>>()
+    const nextClosures = deferred<Awaited<ReturnType<typeof providerApi.getClosures>>>()
+    availabilitySpy.mockReturnValue(nextAvailability.promise)
+    vi.mocked(providerApi.getClosures).mockReturnValue(nextClosures.promise)
+    await user.click(screen.getByRole('button', { name: 'Ngày xem lịch' }))
+    await user.click(screen.getByRole('gridcell', { name: '09/12/2026' }))
+
+    expect(
+      screen.getByRole('heading', { name: 'Lịch sân & Khung giờ theo ngày' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Chọn sân' })).toBeEnabled()
+    expect(screen.getByRole('status', { name: 'Đang tải khung giờ…' })).toBeInTheDocument()
+    expect(screen.getByRole('status', { name: 'Đang tải lịch đóng cửa…' })).toBeInTheDocument()
+    expect(container.querySelectorAll('.loading-dots')).toHaveLength(0)
+    await act(async () => {
+      nextAvailability.resolve({ ...emptyAvailability, date: '2026-12-09' })
+      nextClosures.resolve([])
+    })
+    expect(await screen.findByText('Ngày 2026-12-09 chưa có lịch đóng cửa')).toBeInTheDocument()
+  })
+
+  it.each(['empty', 'draft', 'error'] as const)(
+    'finishes initial schedule loading for %s courts',
+    async (scenario) => {
+      const availabilitySpy = vi.spyOn(courtsApi, 'availability')
+      if (scenario === 'error')
+        vi.mocked(courtsApi.owned).mockRejectedValue(new Error('Không tải được sân'))
+      else
+        vi.mocked(courtsApi.owned).mockResolvedValue({
+          items: scenario === 'draft' ? [sampleCourts[1]] : [],
+          pagination: emptyPagination,
+        })
+      const { container } = renderProvider('/provider/schedule')
+      const expected =
+        scenario === 'error'
+          ? 'Chưa tải được dữ liệu'
+          : scenario === 'draft'
+            ? 'Sân đang ở trạng thái bản nháp'
+            : 'Chưa có sân để xem lịch'
+      expect(await screen.findByRole('heading', { name: expected })).toBeInTheDocument()
+      expect(container.querySelectorAll('.loading-dots')).toHaveLength(0)
+      expect(availabilitySpy).not.toHaveBeenCalled()
+    },
+  )
+
+  it.each(['hours', 'prices', 'closures'] as const)(
+    'waits only for the active %s tab during initial schedule configuration loading',
+    async (activeTab) => {
+      const user = userEvent.setup()
+      const hours = deferred<Awaited<ReturnType<typeof providerApi.getOperatingHours>>>()
+      const prices = deferred<Awaited<ReturnType<typeof providerApi.getPriceRules>>>()
+      const closures = deferred<Awaited<ReturnType<typeof providerApi.getClosures>>>()
+      vi.spyOn(courtsApi, 'ownedDetail').mockResolvedValue(sampleCourts[0])
+      vi.spyOn(providerApi, 'getOperatingHours').mockReturnValue(hours.promise)
+      vi.spyOn(providerApi, 'getPriceRules').mockReturnValue(prices.promise)
+      vi.mocked(providerApi.getClosures).mockReturnValue(closures.promise)
+
+      const { container } = renderProvider(
+        `/provider/courts/${sampleCourts[0].id}/schedule?tab=${activeTab}`,
+      )
+      expect(screen.getByText('Đang tải cấu hình lịch sân…')).toBeInTheDocument()
+      expect(container.querySelectorAll('.loading-dots')).toHaveLength(1)
+      await act(async () => {
+        if (activeTab === 'hours') hours.resolve([])
+        else if (activeTab === 'prices') prices.resolve([])
+        else closures.resolve([])
+      })
+      expect(await screen.findByRole('heading', { name: sampleCourts[0].name })).toBeInTheDocument()
+      expect(container.querySelectorAll('.loading-dots')).toHaveLength(0)
+
+      await user.click(
+        screen.getByRole('tab', { name: activeTab === 'hours' ? /Bảng giá/ : /Giờ mở cửa/ }),
+      )
+      expect(
+        screen.getByRole('status', {
+          name: activeTab === 'hours' ? 'Đang tải bảng giá…' : 'Đang tải giờ mở cửa…',
+        }),
+      ).toBeInTheDocument()
+      expect(container.querySelectorAll('.loading-dots')).toHaveLength(0)
+      await act(async () => {
+        hours.resolve([])
+        prices.resolve([])
+        closures.resolve([])
+      })
+    },
+  )
+
+  it('uses one initial reviews loader and keeps the court filter available on later changes', async () => {
+    const user = userEvent.setup()
+    const reviews = deferred<Awaited<ReturnType<typeof reviewsApi.list>>>()
+    const reviewsSpy = vi.spyOn(reviewsApi, 'list').mockReturnValue(reviews.promise)
+    const { container } = renderProvider('/provider/reviews')
+    expect(screen.getByText('Đang tải đánh giá sân…')).toBeInTheDocument()
+    await waitFor(() => expect(reviewsSpy).toHaveBeenCalled())
+    expect(container.querySelectorAll('.loading-dots')).toHaveLength(1)
+    expect(screen.queryByRole('combobox', { name: 'Chọn sân' })).not.toBeInTheDocument()
+    const emptyReviews = { averageStars: null, reviews: { items: [], pagination: emptyPagination } }
+    await act(async () => reviews.resolve(emptyReviews))
+    expect(await screen.findByRole('combobox', { name: 'Chọn sân' })).toBeEnabled()
+    const nextReviews = deferred<Awaited<ReturnType<typeof reviewsApi.list>>>()
+    reviewsSpy.mockReturnValue(nextReviews.promise)
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Chọn sân' }), sampleCourts[1].id)
+    expect(screen.getByRole('status', { name: 'Đang tải đánh giá…' })).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Chọn sân' })).toBeEnabled()
+    expect(container.querySelectorAll('.loading-dots')).toHaveLength(0)
+    await act(async () => nextReviews.resolve(emptyReviews))
   })
 
   it('displays slot availability states and summary in ProviderSchedulePage', async () => {

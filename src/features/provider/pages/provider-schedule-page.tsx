@@ -15,15 +15,17 @@ import {
   DatePicker,
   EmptyState,
   ErrorState,
+  LoadingState,
   Select,
   SkeletonGroup,
 } from '@/shared/components'
 import { useFilterParams } from '@/shared/hooks/use-filter-params'
+import { useInitialLoading } from '@/shared/hooks/use-initial-loading'
 import { useNow } from '@/shared/hooks/use-now'
 import { formatMoney } from '@/shared/utils/format'
 import { CourtClosuresPanel } from '../components/court-closures-panel'
 import { PublishCourtButton } from '../components/publish-court-button'
-import { useOwnedCourts } from '../queries'
+import { useCourtClosures, useOwnedCourts } from '../queries'
 
 function slotState(slot: CourtAvailabilitySlot): {
   key: 'available' | 'booked' | 'pending' | 'held' | 'closed' | 'past' | 'unconfigured'
@@ -66,6 +68,14 @@ export function Component() {
     selectedCourt?.status === 'ACTIVE' ? selectedCourt.id : '',
     date,
   )
+  const closures = useCourtClosures(selectedCourt?.id ?? '', date)
+  const initialLoading = useInitialLoading(
+    courts.isPending ||
+      Boolean(
+        selectedCourt &&
+        (closures.isPending || (selectedCourt.status === 'ACTIVE' && availability.isPending)),
+      ),
+  )
 
   const summary = useMemo(() => {
     const slots = availability.data?.slots ?? []
@@ -88,6 +98,8 @@ export function Component() {
     if (nextDate) next.date = nextDate
     setParams(next)
   }
+
+  if (initialLoading) return <LoadingState fullPage label="Đang tải lịch sân…" />
 
   return (
     <section className="provider-stack" aria-label="Lịch sân và khung giờ">

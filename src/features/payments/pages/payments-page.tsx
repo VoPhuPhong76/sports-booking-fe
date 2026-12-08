@@ -1,6 +1,7 @@
 import type { FormEvent } from 'react'
 import { Link, useLocation } from 'react-router'
 import { useFilterDraft, useFilterParams } from '@/shared/hooks/use-filter-params'
+import { usePageLoading } from '@/shared/hooks/use-page-loading'
 import { ArrowRight, CreditCard, RefreshCw, SlidersHorizontal } from 'lucide-react'
 import { readBookingDate, formatBookingTime } from '@/features/bookings/presentation'
 import { useAuth } from '@/shared/auth/use-auth'
@@ -57,6 +58,7 @@ export function PaymentListPage({ managed = false }: { managed?: boolean }) {
     },
     !problem,
   )
+  usePageLoading(payments.isLoading)
   const filtered = Boolean(
     status ||
     bookingId ||

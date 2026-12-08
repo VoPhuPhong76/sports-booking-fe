@@ -13,7 +13,8 @@ import {
   verifyEmail,
 } from '../api'
 import { errorMessage } from '@/shared/api/errors'
-import { LoadingState } from '@/shared/components/page-state'
+import { SectionLoadingState } from '@/shared/components/page-state'
+import { usePageLoading } from '@/shared/hooks/use-page-loading'
 import { useCooldown } from '../hooks/use-cooldown'
 
 const emailField = { name: 'email', label: 'Email', type: 'email', autoComplete: 'email' }
@@ -88,6 +89,7 @@ export function VerifyEmailPage() {
     }
   }, [token])
   const current = status?.token === token ? status : null
+  usePageLoading(Boolean(token && !current))
   return (
     <AuthPanel title="Kích hoạt tài khoản">
       {!token ? (
@@ -95,7 +97,7 @@ export function VerifyEmailPage() {
           Liên kết thiếu mã kích hoạt. Hãy mở liên kết trong email hoặc yêu cầu gửi lại.
         </p>
       ) : !current ? (
-        <LoadingState label="Đang xác minh email…" />
+        <SectionLoadingState label="Đang xác minh email…" />
       ) : current.done ? (
         <p role="status">Email đã được xác minh. Bạn có thể đăng nhập.</p>
       ) : (

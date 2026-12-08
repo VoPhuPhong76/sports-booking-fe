@@ -3,7 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '@/shared/auth/use-auth'
 import { session } from '@/shared/auth/session'
 import { Button } from '@/shared/components/button'
-import { EmptyState, ErrorState, LoadingState } from '@/shared/components/page-state'
+import { EmptyState, ErrorState, SectionLoadingState } from '@/shared/components/page-state'
+import { usePageLoading } from '@/shared/hooks/use-page-loading'
 import { ImageUploader } from '@/shared/uploads/image-uploader'
 import { sportsAdminApi, sportStatus, type ManagedSport } from './sports-api'
 
@@ -165,6 +166,7 @@ function SportsPage({ userId }: { userId: string }) {
     queryFn: ({ signal }) => sportsAdminApi.list(filters.keyword, filters.status, userId, signal),
   })
   const detailKey = ['admin-sport', userId, selection]
+  usePageLoading(list.isLoading)
   const detail = useQuery({
     queryKey: detailKey,
     queryFn: ({ signal }) => sportsAdminApi.detail(selection ?? '', userId, signal),
@@ -208,7 +210,7 @@ function SportsPage({ userId }: { userId: string }) {
       )}
       {selection && (
         <>
-          {detail.isPending && <LoadingState label="Đang tải môn thể thao…" />}
+          {detail.isPending && <SectionLoadingState label="Đang tải môn thể thao…" />}
           {detail.isError && (
             <ErrorState error={detail.error} onRetry={() => void detail.refetch()} />
           )}
@@ -252,7 +254,7 @@ function SportsPage({ userId }: { userId: string }) {
         </Button>
       </form>
       {remove.isError && <ErrorState title="Chưa xóa được môn" error={remove.error} />}
-      {list.isPending && <LoadingState />}
+      {list.isPending && <SectionLoadingState label="Đang tải danh mục môn thể thao…" />}
       {list.isError && <ErrorState error={list.error} onRetry={() => void list.refetch()} />}
       {list.data?.length === 0 && (
         <EmptyState title="Không tìm thấy môn" description="Thử đổi từ khóa hoặc trạng thái." />

@@ -12,11 +12,12 @@ import {
   Button,
   EmptyState,
   ErrorState,
-  LoadingState,
+  SectionLoadingState,
   Modal,
   toast,
 } from '@/shared/components'
 import { ImageUploader } from '@/shared/uploads/image-uploader'
+import { usePageLoading } from '@/shared/hooks/use-page-loading'
 import { CourtWorkspaceTabs } from '../components/court-workspace-tabs'
 import { PublishCourtButton } from '../components/publish-court-button'
 import { courtStatusBadgeMap } from '../court-form'
@@ -44,7 +45,7 @@ function Preview({ courtId, image }: { courtId: string; image: CourtImage }) {
   if (query.isError) return <p role="alert">Chưa xem được ảnh.</p>
   return (
     <>
-      {query.isPending && <LoadingState label="Đang tải ảnh…" />}
+      {query.isPending && <SectionLoadingState label="Đang tải ảnh…" />}
       <img ref={imageRef} hidden={!query.data} alt={image.cover ? 'Ảnh đại diện sân' : 'Ảnh sân'} />
     </>
   )
@@ -68,6 +69,8 @@ function CourtImages() {
     queryKey: key,
     queryFn: ({ signal }) => withCurrentUser(auth.user?.id, () => courtImagesApi.list(id, signal)),
   })
+
+  usePageLoading(query.isLoading || courtQuery.isLoading)
 
   async function refresh() {
     await Promise.all([
@@ -135,7 +138,7 @@ function CourtImages() {
 
       <CourtWorkspaceTabs courtId={id} imageCount={query.data?.length} />
 
-      {query.isPending && <LoadingState label="Đang tải thư viện ảnh…" />}
+      {query.isPending && <SectionLoadingState label="Đang tải thư viện ảnh…" />}
       {query.isError && <ErrorState error={query.error} onRetry={() => void query.refetch()} />}
       {query.data && (
         <>

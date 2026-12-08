@@ -31,7 +31,7 @@ export function AppLayout() {
     auth.status !== 'restoring' && !auth.user?.roles.includes('ADMIN'),
   )
   const location = useLocation()
-  if (auth.status === 'restoring') return <LoadingState label="Đang khôi phục phiên…" />
+  if (auth.status === 'restoring') return <LoadingState fullPage label="Đang khôi phục phiên…" />
   if (auth.user?.roles.includes('ADMIN')) {
     return (
       <Navigate

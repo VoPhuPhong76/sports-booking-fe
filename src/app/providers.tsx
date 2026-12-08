@@ -4,6 +4,7 @@ import { restoreSession } from '@/shared/api/client'
 import { createQueryClient } from './query-client'
 import { session } from '@/shared/auth/session'
 import { ToastViewport } from '@/shared/components/composite/toast'
+import { PageLoadingProvider } from '@/shared/components/page-loading-provider'
 
 export function AppProviders({ children }: { children: ReactNode }) {
   const [queryClient] = useState(createQueryClient)
@@ -23,7 +24,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
   }, [queryClient])
   return (
     <QueryClientProvider client={queryClient}>
-      {children}
+      <PageLoadingProvider>{children}</PageLoadingProvider>
       <ToastViewport />
     </QueryClientProvider>
   )

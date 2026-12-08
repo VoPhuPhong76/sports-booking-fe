@@ -4,7 +4,8 @@ import { z } from 'zod'
 import { apiRequest } from '@/shared/api/client'
 import { useAuth } from '@/shared/auth/use-auth'
 import { Button } from '@/shared/components/button'
-import { LoadingState, ErrorState, EmptyState } from '@/shared/components/page-state'
+import { SectionLoadingState, ErrorState, EmptyState } from '@/shared/components/page-state'
+import { usePageLoading } from '@/shared/hooks/use-page-loading'
 
 const itemSchema = z.object({
   review: z.object({
@@ -103,10 +104,11 @@ export function Component() {
     queryFn: async ({ signal }) =>
       pageSchema.parse(await apiRequest('/admin/reviews?page=' + page, { signal })),
   })
+  usePageLoading(query.isLoading)
   return (
     <section className="identity-stack">
       <h1>Đánh giá sân</h1>
-      {query.isPending && <LoadingState />}
+      {query.isPending && <SectionLoadingState label="Đang tải đánh giá…" />}
       {query.isError && <ErrorState error={query.error} onRetry={() => void query.refetch()} />}
       {query.data && (
         <>

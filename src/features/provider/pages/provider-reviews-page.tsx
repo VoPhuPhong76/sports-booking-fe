@@ -13,6 +13,7 @@ import {
   CardTitle,
   EmptyState,
   ErrorState,
+  LoadingState,
   SkeletonGroup,
   RecordPagination,
   Select,
@@ -23,6 +24,7 @@ import {
   toast,
 } from '@/shared/components'
 import { useFilterParams } from '@/shared/hooks/use-filter-params'
+import { useInitialLoading } from '@/shared/hooks/use-initial-loading'
 import { readPage } from '@/shared/utils/format'
 import { useCourtReviews, useOwnedCourts, useReplyCourtReview } from '../queries'
 
@@ -114,6 +116,9 @@ export function Component() {
     courtList.find((item) => item.id === requestedCourtId) ?? courtList[0] ?? null
 
   const reviews = useCourtReviews(selectedCourt?.id ?? '', page)
+  const initialLoading = useInitialLoading(
+    courts.isPending || Boolean(selectedCourt && reviews.isPending),
+  )
 
   const filteredReviews = useMemo(() => {
     const items = reviews.data?.reviews.items ?? []
@@ -121,6 +126,8 @@ export function Component() {
     if (replyFilter === 'replied') return items.filter((item) => Boolean(item.reply))
     return items
   }, [reviews.data, replyFilter])
+
+  if (initialLoading) return <LoadingState fullPage label="Đang tải đánh giá sân…" />
 
   return (
     <section className="provider-stack" aria-label="Đánh giá và phản hồi">
