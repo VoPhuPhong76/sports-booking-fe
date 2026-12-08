@@ -1,9 +1,11 @@
 import type { FormEvent } from 'react'
 import { CourtRecommendations } from '@/features/recommendations/court-recommendations'
 import { useFilterDraft, useFilterParams } from '@/shared/hooks/use-filter-params'
-import { MapPin, Search } from 'lucide-react'
+import { Search } from 'lucide-react'
 import { useCourts, useSports } from '../queries'
 import { CourtCard } from '../components/court-card'
+import { CityPicker } from '../components/city-picker'
+import { courtSearchParams, searchFields } from '../search-filters'
 import { SportPicker } from '@/features/courts/components/sport-picker'
 import { FinderField } from '@/shared/components/finder-field'
 import { Button } from '@/shared/components/button'
@@ -20,6 +22,13 @@ export function Component() {
   })
   const page = readPage(params.get('page'))
   const sports = useSports()
+  const filterValues = {
+    keyword: params.get('keyword'),
+    city: params.get('city'),
+    sportId:
+      sports.data?.find((sport) => sport.id === params.get('sportId'))?.name ??
+      (params.has('sportId') ? 'Môn đã chọn' : null),
+  }
   const courts = useCourts({
     keyword: params.get('keyword') || undefined,
     city: params.get('city') || undefined,
@@ -30,14 +39,13 @@ export function Component() {
 
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const form = new FormData(event.currentTarget)
-    const keyword = String(form.get('keyword') || '').trim()
-    const city = String(form.get('city') || '').trim()
-    const sportId = String(form.get('sportId') || '')
-    const next = new URLSearchParams()
-    if (keyword.trim()) next.set('keyword', keyword.trim())
-    if (city.trim()) next.set('city', city.trim())
-    if (sportId) next.set('sportId', sportId)
+    setParams(courtSearchParams(event.currentTarget))
+  }
+
+  function removeFilter(field: (typeof searchFields)[number]) {
+    const next = new URLSearchParams(params)
+    next.delete(field)
+    next.delete('page')
     setParams(next)
   }
   function changePage(nextPage: number) {
@@ -61,14 +69,7 @@ export function Component() {
             placeholder="Nhập từ khóa"
           />
         </FinderField>
-        <FinderField id="court-city" label="Thành phố" icon={MapPin}>
-          <input
-            id="court-city"
-            name="city"
-            {...draft.field('city')}
-            placeholder="Tất cả khu vực"
-          />
-        </FinderField>
+        <CityPicker id="court-city" {...draft.field('city')} />
         <SportPicker
           id="court-sport"
           sports={sports.data}
@@ -84,6 +85,18 @@ export function Component() {
         <p className="inline-note">
           Chưa tải được bộ lọc môn thể thao. Bạn vẫn có thể tìm theo tên và thành phố.
         </p>
+      )}
+      {searchFields.some((field) => filterValues[field]) && (
+        <div className="court-active-filters" aria-label="Bộ lọc đang áp dụng" role="group">
+          {searchFields.map(
+            (field) =>
+              filterValues[field] && (
+                <Button key={field} variant="secondary" onClick={() => removeFilter(field)}>
+                  Bỏ lọc {filterValues[field]}
+                </Button>
+              ),
+          )}
+        </div>
       )}
       <CourtRecommendations city={params.get('city') || ''} sportId={params.get('sportId') || ''} />
       <ResultsRegion

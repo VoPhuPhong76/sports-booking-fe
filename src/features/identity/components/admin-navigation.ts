@@ -7,8 +7,15 @@ import {
   CreditCard,
   Star,
   RotateCcw,
+  Trophy,
 } from 'lucide-react'
 export const adminOperationalLinks = [
+  {
+    icon: Trophy,
+    path: '/admin/sports',
+    title: 'Quản lý môn thể thao',
+    description: 'Thêm môn, thay ảnh và cập nhật trạng thái trong danh mục.',
+  },
   {
     icon: RotateCcw,
     path: '/admin/refunds',

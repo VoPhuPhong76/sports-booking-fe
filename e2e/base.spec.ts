@@ -59,6 +59,8 @@ async function mockApi(page: Page, sharedRefresh = false) {
       return route.fulfill({ json: envelope(tokenData()) })
     }
     if (path.endsWith('/users/me')) return route.fulfill({ json: envelope(user) })
+    if (path.endsWith('/courts/cities'))
+      return route.fulfill({ json: envelope(['Hà Nội', 'Hồ Chí Minh']) })
     if (path.endsWith('/sports'))
       return route.fulfill({
         json: envelope([
@@ -106,9 +108,16 @@ test('home, search and detail navigate using backend-shaped responses', async ({
   await page.goto('/')
   await expect(page.getByRole('heading', { name: /Tìm sân đúng ý/ })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Cầu lông', exact: true })).toBeVisible()
-  await page.getByLabel('Tên sân hoặc khu vực', { exact: true }).fill('Sân thử')
+  await page.getByLabel('Tên sân hoặc khu vực', { exact: true }).fill('san thu')
+  await page.getByLabel('Thành phố', { exact: true }).selectOption('Hồ Chí Minh')
+  await page.getByLabel('Môn thể thao', { exact: true }).selectOption(sportId)
   await page.getByRole('button', { name: 'Tìm sân', exact: true }).click()
-  await expect(page).toHaveURL(/keyword=/)
+  await expect(page).toHaveURL(/keyword=san\+thu&city=.*&sportId=/)
+  await page.reload()
+  await expect(page.getByLabel('Thành phố', { exact: true })).toHaveValue('Hồ Chí Minh')
+  await page.getByRole('button', { name: 'Bỏ lọc Cầu lông' }).click()
+  await expect(page).not.toHaveURL(/sportId=/)
+  await expect(page.getByLabel('Thành phố', { exact: true })).toHaveValue('Hồ Chí Minh')
   await expect(page.getByRole('heading', { name: 'Sân thử nghiệm', exact: true })).toBeVisible()
   await page.getByRole('heading', { name: 'Sân thử nghiệm', exact: true }).getByRole('link').click()
   await expect(page.getByRole('heading', { name: 'Về sân', exact: true })).toBeVisible()

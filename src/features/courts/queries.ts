@@ -5,6 +5,12 @@ import type { CourtFilters } from './types'
 export function useSports() {
   return useQuery({ queryKey: ['sports'], queryFn: ({ signal }) => courtsApi.sports(signal) })
 }
+export function useCourtCities() {
+  return useQuery({
+    queryKey: ['court-cities'],
+    queryFn: ({ signal }) => courtsApi.cities(signal),
+  })
+}
 export function useCourts(filters: CourtFilters) {
   return useQuery({
     queryKey: ['courts', filters],
