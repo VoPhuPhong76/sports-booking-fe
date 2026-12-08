@@ -4,7 +4,8 @@ import { formatBookingTime } from '@/features/bookings/presentation'
 import { ApiError } from '@/shared/api/errors'
 import { useAuth } from '@/shared/auth/use-auth'
 import { Button } from '@/shared/components/button'
-import { EmptyState, ErrorState, LoadingState } from '@/shared/components/page-state'
+import { EmptyState, ErrorState, SectionLoadingState } from '@/shared/components/page-state'
+import { usePageLoading } from '@/shared/hooks/use-page-loading'
 import { formatMoney } from '@/shared/utils/format'
 import { readUuid, recordReturnPath } from '@/shared/utils/record-filters'
 import { PaymentStatusBadge } from '../components/payment-status'
@@ -26,10 +27,15 @@ export function Component() {
   const location = useLocation()
   const validId = readUuid(id)
   const query = usePayment(validId || '')
+  usePageLoading(query.isLoading)
   const managed = user?.roles.some((role) => role === 'PROVIDER' || role === 'ADMIN')
   const backPath = recordReturnPath(
     location.state,
-    workspace.admin ? workspace.payments : managed ? '/management/payments' : '/payments',
+    workspace.admin || workspace.provider
+      ? workspace.payments
+      : managed
+        ? '/provider/payments'
+        : '/payments',
   )
   return (
     <article className="container page-container payment-detail-page">
@@ -42,7 +48,7 @@ export function Component() {
           description="Vui lòng mở thanh toán từ danh sách để xem chi tiết."
         />
       ) : query.isPending ? (
-        <LoadingState label="Đang tải chi tiết thanh toán…" />
+        <SectionLoadingState label="Đang tải chi tiết thanh toán…" />
       ) : query.isError ? (
         <ErrorState
           error={query.error}

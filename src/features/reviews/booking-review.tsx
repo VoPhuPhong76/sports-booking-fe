@@ -5,7 +5,7 @@ import { withCurrentUser } from '@/shared/auth/require-user'
 import { session } from '@/shared/auth/session'
 import { ApiError, errorMessage } from '@/shared/api/errors'
 import { Button } from '@/shared/components/button'
-import { ErrorState, LoadingState } from '@/shared/components/page-state'
+import { ErrorState, SectionLoadingState } from '@/shared/components/page-state'
 import type { Booking } from '@/features/bookings/types'
 import { reviewsApi } from './api'
 
@@ -108,7 +108,7 @@ function OwnReview({ booking, userId }: { booking: Booking; userId: string }) {
     <section className="content-panel workflow-panel" aria-label="Đánh giá lượt đặt sân">
       <h2>Đánh giá trải nghiệm của bạn</h2>
       {query.isPending ? (
-        <LoadingState />
+        <SectionLoadingState label="Đang tải đánh giá…" />
       ) : query.isError && !missing ? (
         <ErrorState error={query.error} onRetry={() => void query.refetch()} />
       ) : deleted ? (

@@ -3,6 +3,8 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { restoreSession } from '@/shared/api/client'
 import { createQueryClient } from './query-client'
 import { session } from '@/shared/auth/session'
+import { ToastViewport } from '@/shared/components/composite/toast'
+import { PageLoadingProvider } from '@/shared/components/page-loading-provider'
 
 export function AppProviders({ children }: { children: ReactNode }) {
   const [queryClient] = useState(createQueryClient)
@@ -20,5 +22,10 @@ export function AppProviders({ children }: { children: ReactNode }) {
     void restoreSession()
     return unsubscribe
   }, [queryClient])
-  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+  return (
+    <QueryClientProvider client={queryClient}>
+      <PageLoadingProvider>{children}</PageLoadingProvider>
+      <ToastViewport />
+    </QueryClientProvider>
+  )
 }

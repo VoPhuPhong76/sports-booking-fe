@@ -3,7 +3,8 @@ import { useQuery } from '@tanstack/react-query'
 import { CourtCard } from '@/features/courts/components/court-card'
 import { useAuth } from '@/shared/auth/use-auth'
 import { Button } from '@/shared/components/button'
-import { LoadingState } from '@/shared/components/page-state'
+import { SectionLoadingState } from '@/shared/components/page-state'
+import { usePageLoading } from '@/shared/hooks/use-page-loading'
 import { formatMoney } from '@/shared/utils/format'
 import { recommendCourts } from './api'
 import './recommendations.css'
@@ -23,6 +24,8 @@ export function CourtRecommendations({ city, sportId }: { city: string; sportId:
     queryFn: ({ signal }) => recommendCourts(query, signal, customerId),
     retry: false,
   })
+
+  usePageLoading(suggestions.isLoading)
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -74,7 +77,7 @@ export function CourtRecommendations({ city, sportId }: { city: string; sportId:
         </Button>
       </form>
       {validation && <p role="alert">{validation}</p>}
-      {suggestions.isPending && <LoadingState label="Đang tải sân gợi ý…" />}
+      {suggestions.isPending && <SectionLoadingState label="Đang tải sân gợi ý…" />}
       {suggestions.isError && (
         <div>
           <p>Chưa tải được sân gợi ý.</p>

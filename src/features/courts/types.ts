@@ -23,6 +23,7 @@ export interface Court {
   ward: string | null
   description: string | null
   status: 'DRAFT' | 'ACTIVE' | 'INACTIVE'
+  version?: number
   amenities: string[]
   rules: string | null
   images: CourtImage[]

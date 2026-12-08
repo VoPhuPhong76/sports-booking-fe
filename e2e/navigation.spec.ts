@@ -54,7 +54,7 @@ test('sidebar traps focus, closes on Escape/backdrop and restores desktop naviga
   const drawer = page.getByRole('dialog', { name: 'Menu điều hướng', exact: true })
   await toggle.focus()
   await page.keyboard.press('Enter')
-  await expect(drawer.getByRole('link', { name: 'Sân của tôi', exact: true })).toBeVisible()
+  await expect(drawer.getByRole('link', { name: 'Kênh chủ sân', exact: true })).toBeVisible()
   await expect(drawer.getByRole('link', { name: 'Lịch đặt của tôi', exact: true })).toHaveCount(0)
   for (let index = 0; index < 10; index++) {
     await page.keyboard.press('Tab')

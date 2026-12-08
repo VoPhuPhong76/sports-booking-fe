@@ -1,7 +1,8 @@
 import { Link } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '@/shared/auth/use-auth'
-import { LoadingState, ErrorState, EmptyState } from '@/shared/components/page-state'
+import { SectionLoadingState, ErrorState, EmptyState } from '@/shared/components/page-state'
+import { usePageLoading } from '@/shared/hooks/use-page-loading'
 import { identityApi } from '../api'
 export function Component() {
   const { user } = useAuth()
@@ -9,11 +10,12 @@ export function Component() {
     queryKey: ['identity', user?.id, 'roles'],
     queryFn: ({ signal }) => identityApi.roles(signal),
   })
+  usePageLoading(query.isLoading)
   return (
     <div className="identity-stack">
       <h1>Vai trò hệ thống</h1>
       <p>Xem danh sách quyền của từng vai trò. Thay đổi quyền cần xác nhận bằng OTP.</p>
-      {query.isPending && <LoadingState />}
+      {query.isPending && <SectionLoadingState label="Đang tải danh sách vai trò…" />}
       {query.isError && (
         <ErrorState
           error={query.error}

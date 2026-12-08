@@ -177,11 +177,14 @@
   }
 }
 @media (max-width: 960px) {
+  .workspace-navigation-toggle,
   .admin-navigation-toggle {
     display: inline-flex;
   }
   .admin-toolbar .header-account-actions,
-  .admin-toolbar-title > svg {
+  .admin-toolbar-title > svg,
+  .provider-toolbar .header-account-actions,
+  .provider-toolbar-title > svg {
     display: none;
   }
 }

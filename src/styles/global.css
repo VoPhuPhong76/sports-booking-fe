@@ -1,6 +1,7 @@
 @layer reset, base, components, responsive;
 @import '../assets/fonts/be-vietnam-pro/font.css';
 @import './footer.css';
+@import './design-system.css';
 
 @layer reset {
   *,
@@ -76,6 +77,9 @@
     min-height: 100dvh;
     display: flex;
     flex-direction: column;
+  }
+  .app-content {
+    display: contents;
   }
   main {
     flex: 1;
@@ -666,6 +670,90 @@
   .page-state p {
     max-width: 450px;
     font-size: 0.9rem;
+  }
+  .loading-state {
+    width: 100%;
+    min-height: 240px;
+    margin: 0;
+    padding: 48px 24px;
+    gap: 24px;
+    border: 0;
+    background: transparent;
+  }
+  #root > .loading-state {
+    flex: 1;
+    min-height: 100dvh;
+  }
+  .page-loading-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: grid;
+    place-items: center;
+    overflow: auto;
+    background: var(--paper);
+  }
+  .page-loading-overlay > .loading-state {
+    min-height: 100dvh;
+  }
+  .loading-dots {
+    position: relative;
+    display: block;
+    flex-shrink: 0;
+    width: 3rem;
+    height: 3rem;
+    margin: 8px;
+    color: var(--green);
+    animation: loading-dots-spin 2s linear infinite;
+  }
+  .loading-dots > span {
+    position: absolute;
+    width: 40%;
+    height: 40%;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .loading-dots > span:nth-child(1) {
+    top: 0;
+    left: 0;
+  }
+  .loading-dots > span:nth-child(2) {
+    top: 0;
+    right: 0;
+  }
+  .loading-dots > span:nth-child(3) {
+    bottom: 0;
+    left: 0;
+  }
+  .loading-dots > span:nth-child(4) {
+    bottom: 0;
+    right: 0;
+  }
+  @keyframes loading-dots-spin {
+    0% {
+      transform: scale(1) rotate(0deg);
+    }
+    20%,
+    25% {
+      transform: scale(1.3) rotate(90deg);
+    }
+    45%,
+    50% {
+      transform: scale(1) rotate(180deg);
+    }
+    70%,
+    75% {
+      transform: scale(1.3) rotate(270deg);
+    }
+    95%,
+    100% {
+      transform: scale(1) rotate(360deg);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .loading-dots {
+      animation: none;
+    }
   }
   .pagination {
     display: flex;

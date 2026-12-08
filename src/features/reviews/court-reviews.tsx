@@ -4,7 +4,8 @@ import { useAuth } from '@/shared/auth/use-auth'
 import { withCurrentUser } from '@/shared/auth/require-user'
 import { session } from '@/shared/auth/session'
 import { Button } from '@/shared/components/button'
-import { LoadingState } from '@/shared/components/page-state'
+import { SectionLoadingState } from '@/shared/components/page-state'
+import { usePageLoading } from '@/shared/hooks/use-page-loading'
 import { ApiError, errorMessage } from '@/shared/api/errors'
 import { formatBookingTime } from '@/features/bookings/presentation'
 import { reviewsApi, type Review } from './api'
@@ -17,11 +18,12 @@ export function CourtReviews({ courtId, ownerId }: { courtId: string; ownerId: s
     queryFn: ({ signal }) => reviewsApi.list(courtId, page, signal),
   })
   const canReply = user?.roles.includes('PROVIDER') && user.id === ownerId
+  usePageLoading(query.isLoading)
   return (
     <section className="content-panel workflow-panel" aria-label="Đánh giá sân">
       <h2>Đánh giá từ khách đã chơi</h2>
       {query.isPending ? (
-        <LoadingState label="Đang tải đánh giá…" />
+        <SectionLoadingState label="Đang tải đánh giá…" />
       ) : query.isError ? (
         <div>
           <p>Chưa tải được đánh giá sân.</p>

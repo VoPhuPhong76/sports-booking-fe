@@ -49,6 +49,15 @@ Không dùng dangerouslySetInnerHTML để render mô tả/nội quy sân.
 CSS tokens ở đầu global.css; component giữ class dễ tìm.
 Màu green/paper/lime dùng thống nhất; trạng thái focus, loading, empty, error có sẵn.
 Giữ label cho input, alt cho ảnh, aria cho icon-only action.
+Loading ban đầu dùng chung `PageLoadingProvider` để giữ nguyên một spinner từ tải route,
+khôi phục phiên đến khi dữ liệu cần thiết sẵn sàng. Trang có query gọi
+`usePageLoading(query.isLoading)`; `ResultsRegion` ở cấp trang truyền `fullPage`.
+Gộp các query song song cần cho trang vào cùng điều kiện; query phụ thuộc có thể đăng ký
+trong component con khi mount. Không dùng `isPending` của query đang bị disabled để chặn trang.
+Sau lần tải đầu, lọc, phân trang, đổi tab, tải ảnh và mở form dùng `SectionLoadingState`,
+`SkeletonGroup` hoặc trạng thái cập nhật của `ResultsRegion`; không bật lại loading toàn trang.
+Query chỉ phát sinh sau thao tác người dùng không đăng ký loading toàn trang.
+Thêm trường hợp vào `e2e/loading-screens.spec.ts` khi bổ sung màn hình tải dữ liệu mới.
 Cần kiểm tra cả 390px và desktop trước khi mở PR.
 
 ## Phạm vi base

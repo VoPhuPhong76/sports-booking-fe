@@ -10,9 +10,13 @@ type Props = {
   children: ReactNode
   account: ReactNode
   admin?: boolean
+  workspace?: 'admin' | 'provider'
 }
 
-export function NavigationDrawer({ children, account, admin = false }: Props) {
+export function NavigationDrawer({ children, account, admin = false, workspace }: Props) {
+  const mode = workspace ?? (admin ? 'admin' : undefined)
+  const isAdmin = mode === 'admin'
+  const isWorkspace = Boolean(mode)
   const [open, setOpen] = useState(false)
   const dialog = useRef<HTMLDialogElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
@@ -21,7 +25,7 @@ export function NavigationDrawer({ children, account, admin = false }: Props) {
     if (!open) return
     const panel = dialog.current
     if (!panel) return
-    const breakpoint = window.matchMedia(`(max-width: ${admin ? 960 : 1100}px)`)
+    const breakpoint = window.matchMedia(`(max-width: ${isWorkspace ? 960 : 1100}px)`)
     const closeOnDesktop = () => {
       if (!breakpoint.matches) panel.close()
     }
@@ -36,13 +40,13 @@ export function NavigationDrawer({ children, account, admin = false }: Props) {
       panel.close()
       document.body.style.overflow = previousOverflow
     }
-  }, [open, admin])
+  }, [open, isWorkspace])
 
   return (
     <>
       <button
         type="button"
-        className={'navigation-toggle' + (admin ? ' admin-navigation-toggle' : '')}
+        className={'navigation-toggle' + (isWorkspace ? ' workspace-navigation-toggle' : '')}
         aria-label="Mở menu điều hướng"
         aria-expanded={open}
         aria-haspopup="dialog"
@@ -56,8 +60,18 @@ export function NavigationDrawer({ children, account, admin = false }: Props) {
           <dialog
             ref={dialog}
             id={id}
-            className={'navigation-drawer' + (admin ? ' navigation-drawer-admin' : '')}
-            aria-label={admin ? 'Menu quản trị' : 'Menu điều hướng'}
+            className={
+              'navigation-drawer' +
+              (isAdmin ? ' navigation-drawer-admin' : '') +
+              (mode === 'provider' ? ' navigation-drawer-provider' : '')
+            }
+            aria-label={
+              isAdmin
+                ? 'Menu quản trị'
+                : mode === 'provider'
+                  ? 'Menu kênh chủ sân'
+                  : 'Menu điều hướng'
+            }
             onClose={() => setOpen(false)}
             onKeyDown={(event) => {
               if (event.key !== 'Tab') return
@@ -90,8 +104,11 @@ export function NavigationDrawer({ children, account, admin = false }: Props) {
             }}
           >
             <div className="navigation-drawer-heading">
-              <Link to={admin ? '/admin' : '/'} aria-label={env.appName + ' — Trang chủ'}>
-                <BrandLogo inverse={admin} />
+              <Link
+                to={isAdmin ? '/admin' : mode === 'provider' ? '/provider' : '/'}
+                aria-label={env.appName + ' — Trang chủ'}
+              >
+                <BrandLogo inverse={isAdmin} />
               </Link>
               <button
                 ref={closeButton}

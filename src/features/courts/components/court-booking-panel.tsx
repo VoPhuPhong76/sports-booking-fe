@@ -245,6 +245,7 @@ function CourtSlotPicker({ courtId, auth }: { courtId: string; auth: AuthSnapsho
             <p>Chọn tối đa {MAX_BOOKING_SLOTS} khung giờ trong ngày.</p>
           </div>
           <ResultsRegion
+            fullPage
             label="Lịch khung giờ"
             layout="slots"
             pending={availability.isPending}

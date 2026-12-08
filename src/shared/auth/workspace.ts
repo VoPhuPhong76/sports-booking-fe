@@ -7,11 +7,20 @@ export function isAdminPath(path: string) {
   return pathname === '/admin' || pathname.startsWith('/admin/')
 }
 
+export function isProviderPath(path: string) {
+  if (!path.startsWith('/') || path.startsWith('//') || path.includes('\\')) return false
+  const pathname = new URL(path, 'https://workspace.invalid').pathname
+  return pathname === '/provider' || pathname.startsWith('/provider/')
+}
+
 export function loginDestination(user: User, returnPath?: string) {
   if (user.roles.includes('ADMIN')) {
     return returnPath && isAdminPath(returnPath) && !returnPath.startsWith('/admin/login')
       ? returnPath
       : '/admin'
+  }
+  if (user.roles.includes('PROVIDER') && !user.roles.includes('CUSTOMER') && !returnPath) {
+    return '/provider'
   }
   return returnPath ?? (canAdmin(user) && !can(user, 'USER_READ_SELF') ? '/admin' : '/account')
 }
@@ -33,19 +42,28 @@ export function adminDestination(pathname: string, search = '') {
   return '/admin'
 }
 
-export function workspacePaths(admin: boolean) {
-  const prefix = admin ? '/admin' : ''
+export function providerDestination(pathname: string, search = '') {
+  if (pathname === '/management') return '/provider/bookings' + search
+  if (/^\/management\/(bookings|payments)$/.test(pathname))
+    return pathname.replace('/management/', '/provider/') + search
+  return '/provider'
+}
+
+export function workspacePaths(admin: boolean, provider = false) {
+  const inProvider = !admin && provider
+  const prefix = admin ? '/admin' : inProvider ? '/provider' : ''
   return {
     admin,
-    home: admin ? '/admin' : '/',
+    provider: inProvider,
+    home: admin ? '/admin' : inProvider ? '/provider' : '/',
     login: admin ? '/admin/login' : '/login',
-    forgotPassword: prefix + '/forgot-password',
-    resetPassword: prefix + '/reset-password',
+    forgotPassword: (admin ? '/admin' : '') + '/forgot-password',
+    resetPassword: (admin ? '/admin' : '') + '/reset-password',
     account: prefix + '/account',
     security: prefix + '/account/security',
     bookings: prefix + '/bookings',
     payments: prefix + '/payments',
-    management: admin ? '/admin' : '/management',
+    management: admin ? '/admin' : inProvider ? '/provider' : '/management',
     booking: (id: string) => prefix + '/bookings/' + encodeURIComponent(id),
     payment: (id: string) => prefix + '/payments/' + encodeURIComponent(id),
   }

@@ -24,6 +24,7 @@ export const courtSchema = z.object({
   ward: z.string().nullable(),
   description: z.string().nullable(),
   status: z.enum(['DRAFT', 'ACTIVE', 'INACTIVE']),
+  version: z.number().int().nonnegative().optional(),
   amenities: z.array(z.string()),
   rules: z.string().nullable(),
   images: z.array(courtImageSchema),

@@ -1,4 +1,5 @@
 import { Link, useSearchParams } from 'react-router'
+import { usePageLoading } from '@/shared/hooks/use-page-loading'
 import {
   AlertCircle,
   ArrowRight,
@@ -95,6 +96,7 @@ export function Component() {
 
 function PaymentResult({ paymentId, homePath }: { paymentId: string; homePath: string }) {
   const result = usePaymentResult(paymentId)
+  usePageLoading(result.isLoading)
   const snapshot = result.data
   const state = snapshot ? paymentResultState(snapshot) : 'pending'
   const waiting = state === 'pending' && !result.isError && !result.timedOut

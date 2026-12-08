@@ -3,7 +3,8 @@ import { Link, useParams } from 'react-router'
 import { useAuth } from '@/shared/auth/use-auth'
 import { ApiError, errorMessage } from '@/shared/api/errors'
 import { Button } from '@/shared/components/button'
-import { ErrorState, LoadingState } from '@/shared/components/page-state'
+import { ErrorState, SectionLoadingState } from '@/shared/components/page-state'
+import { usePageLoading } from '@/shared/hooks/use-page-loading'
 import { ImageUploader } from '@/shared/uploads/image-uploader'
 import { formatMoney } from '@/shared/utils/format'
 import { readUuid } from '@/shared/utils/record-filters'
@@ -28,6 +29,7 @@ export function Component() {
   const { id = '' } = useParams()
   const validId = readUuid(id)
   const query = useRefund(validId || '')
+  usePageLoading(query.isLoading)
   const { user } = useAuth()
   return (
     <div className="workflow-stack refund-detail-page">
@@ -36,7 +38,7 @@ export function Component() {
       {!validId ? (
         <p role="alert">Mã hoàn tiền không hợp lệ.</p>
       ) : query.isPending ? (
-        <LoadingState />
+        <SectionLoadingState label="Đang tải chi tiết hoàn tiền…" />
       ) : (
         <>
           {query.isError && <ErrorState error={query.error} onRetry={() => void query.refetch()} />}

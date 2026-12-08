@@ -6,7 +6,8 @@ import { z } from 'zod'
 import { useAuth } from '@/shared/auth/use-auth'
 import { session } from '@/shared/auth/session'
 import { ApiError, errorMessage } from '@/shared/api/errors'
-import { LoadingState, ErrorState } from '@/shared/components/page-state'
+import { SectionLoadingState, ErrorState } from '@/shared/components/page-state'
+import { usePageLoading } from '@/shared/hooks/use-page-loading'
 import { Button } from '@/shared/components/button'
 import { identityApi } from '../api'
 import { adminRequiredPermissions, can } from '../access'
@@ -22,7 +23,8 @@ export function Component() {
   const [notice, setNotice] = useState('')
   const key = ['identity', user?.id, 'role', code]
   const query = useQuery({ queryKey: key, queryFn: ({ signal }) => identityApi.role(code, signal) })
-  if (query.isPending) return <LoadingState />
+  usePageLoading(query.isLoading)
+  if (query.isPending) return <SectionLoadingState label="Đang tải vai trò…" />
   if (query.isError)
     return (
       <ErrorState
@@ -95,6 +97,7 @@ function RoleEditor({
     queryKey: ['identity', user?.id, 'permissions', ''],
     queryFn: ({ signal }) => identityApi.permissions('', signal),
   })
+  usePageLoading(catalog.isLoading)
   useEffect(() => {
     if (!pending) return
     const timer = window.setInterval(() => setNow(Date.now()), 1000)
@@ -158,7 +161,7 @@ function RoleEditor({
         />
       </div>
       {catalog.isPending ? (
-        <LoadingState />
+        <SectionLoadingState label="Đang tải danh sách quyền…" />
       ) : catalog.isError ? (
         <ErrorState
           error={catalog.error}

@@ -19,5 +19,5 @@ export function SessionRestoreState({ unavailable }: { unavailable: boolean }) {
         </Button>
       </div>
     )
-  return <LoadingState label="Đang khôi phục phiên đăng nhập…" />
+  return <LoadingState fullPage label="Đang khôi phục phiên đăng nhập…" />
 }

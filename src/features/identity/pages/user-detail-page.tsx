@@ -4,7 +4,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '@/shared/auth/use-auth'
 import { session } from '@/shared/auth/session'
 import { ApiError, errorMessage } from '@/shared/api/errors'
-import { LoadingState, ErrorState } from '@/shared/components/page-state'
+import { SectionLoadingState, ErrorState } from '@/shared/components/page-state'
+import { usePageLoading } from '@/shared/hooks/use-page-loading'
 import { Button } from '@/shared/components/button'
 import { identityApi } from '../api'
 import { can, userStatusLabels } from '../access'
@@ -26,6 +27,7 @@ export function Component() {
   )
   const key = ['identity', user?.id, 'user', id]
   const query = useQuery({ queryKey: key, queryFn: ({ signal }) => identityApi.user(id, signal) })
+  usePageLoading(query.isLoading)
   async function save(operation: () => Promise<EditableUser>) {
     if (conflict) throw new Error('Reload required')
     setNotice('')
@@ -41,7 +43,7 @@ export function Component() {
       throw error
     }
   }
-  if (query.isPending) return <LoadingState />
+  if (query.isPending) return <SectionLoadingState label="Đang tải người dùng…" />
   if (query.isError)
     return (
       <ErrorState
@@ -112,6 +114,7 @@ function UserEditor({
     queryFn: ({ signal }) => identityApi.roles(signal),
     enabled: can(user, 'USER_MANAGE_ROLE') && can(user, 'ROLE_READ'),
   })
+  usePageLoading(roleQuery.isLoading)
   const labels = {
     roles: 'Thay đổi vai trò',
     lock: 'Khóa tài khoản',
@@ -165,7 +168,7 @@ function UserEditor({
           {!can(user, 'ROLE_READ') ? (
             <p>Bạn cần quyền xem vai trò để lựa chọn vai trò mới.</p>
           ) : roleQuery.isPending ? (
-            <LoadingState />
+            <SectionLoadingState label="Đang tải vai trò tài khoản…" />
           ) : roleQuery.isError ? (
             <ErrorState
               error={roleQuery.error}

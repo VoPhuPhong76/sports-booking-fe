@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { LoaderCircle } from 'lucide-react'
+import { usePageLoading } from '@/shared/hooks/use-page-loading'
 import '@/styles/results.css'
 
 type ResultLayout = 'courts' | 'records' | 'table' | 'slots'
@@ -31,6 +32,7 @@ export function ResultsRegion({
   previous = false,
   layout = 'records',
   loadingLabel = 'Đang tải…',
+  fullPage = false,
 }: {
   children: ReactNode
   label: string
@@ -39,7 +41,9 @@ export function ResultsRegion({
   previous?: boolean
   layout?: ResultLayout
   loadingLabel?: string
+  fullPage?: boolean
 }) {
+  usePageLoading(fullPage && pending)
   const content = useRef<HTMLDivElement>(null)
   const [height, setHeight] = useState(0)
   // Remember the actual result height before a loading state replaces it.

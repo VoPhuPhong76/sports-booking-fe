@@ -3,7 +3,8 @@ import { Link } from 'react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getMe } from '../api'
 import { useAuth } from '@/shared/auth/use-auth'
-import { ErrorState, LoadingState } from '@/shared/components/page-state'
+import { ErrorState, SectionLoadingState } from '@/shared/components/page-state'
+import { usePageLoading } from '@/shared/hooks/use-page-loading'
 import { IdentityForm } from '@/features/identity/components/identity-form'
 import { profileFields } from '@/features/identity/components/form-fields'
 import { ConflictNotice } from '@/features/identity/components/conflict-notice'
@@ -24,7 +25,8 @@ export function Component() {
     queryKey: key,
     queryFn: ({ signal }) => getMe(signal),
   })
-  if (query.isPending) return <LoadingState label="Đang tải tài khoản…" />
+  usePageLoading(query.isLoading)
+  if (query.isPending) return <SectionLoadingState label="Đang tải tài khoản…" />
   if (query.isError)
     return (
       <div className="container page-container">

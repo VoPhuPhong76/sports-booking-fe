@@ -56,4 +56,8 @@ export const courtsApi = {
     apiRequest<CourtPage>('/provider/courts?page=' + page + '&size=20', { signal }).then((data) =>
       parseResponse(courtPageSchema, data),
     ),
+  ownedDetail: (id: string, signal?: AbortSignal) =>
+    apiRequest<Court>('/provider/courts/' + encodeURIComponent(id), { signal }).then((data) =>
+      parseResponse(courtSchema, data),
+    ),
 }

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { adminDestination, isAdminPath, loginDestination } from './workspace'
+import {
+  adminDestination,
+  isAdminPath,
+  isProviderPath,
+  loginDestination,
+  providerDestination,
+  workspacePaths,
+} from './workspace'
 import { recordReturnPath } from '@/shared/utils/record-filters'
 import type { User } from './types'
 
@@ -57,4 +64,30 @@ describe('admin workspace navigation', () => {
       expect(isAdminPath(path)).toBe(false)
     },
   )
+})
+
+describe('provider workspace navigation', () => {
+  it('routes pure PROVIDER login to /provider and rejects unsafe paths', () => {
+    expect(loginDestination({ ...admin, roles: ['PROVIDER'] })).toBe('/provider')
+    expect(isProviderPath('/provider')).toBe(true)
+    expect(isProviderPath('/provider/bookings')).toBe(true)
+    expect(isProviderPath('/providers')).toBe(false)
+    expect(isProviderPath('//evil.example/provider')).toBe(false)
+  })
+
+  it('keeps booking/payment/account paths inside /provider workspace', () => {
+    const paths = workspacePaths(false, true)
+    expect(paths.provider).toBe(true)
+    expect(paths.bookings).toBe('/provider/bookings')
+    expect(paths.payments).toBe('/provider/payments')
+    expect(paths.booking('b1')).toBe('/provider/bookings/b1')
+    expect(paths.payment('p1')).toBe('/provider/payments/p1')
+    expect(paths.account).toBe('/provider/account')
+    expect(providerDestination('/management/bookings', '?date=2026-12-08')).toBe(
+      '/provider/bookings?date=2026-12-08',
+    )
+    expect(
+      recordReturnPath({ from: '/management/payments?status=PENDING' }, '/provider/bookings'),
+    ).toBe('/provider/payments?status=PENDING')
+  })
 })
