@@ -1,6 +1,7 @@
 @layer reset, base, components, responsive;
 @import '../assets/fonts/be-vietnam-pro/font.css';
 @import './footer.css';
+@import './design-system.css';
 
 @layer reset {
   *,
