@@ -272,7 +272,10 @@ test('personal history pins customer scope even with multiple roles and ignores 
   expect(api.last('/payments')?.get('customerId')).toBe(userId)
   expect(api.last('/payments')?.get('size')).toBe('20')
   await expect(page.getByRole('link', { name: 'Thanh toán của tôi', exact: true })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Quản lý đặt sân', exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Kênh chủ sân', exact: true })).toHaveAttribute(
+    'href',
+    '/provider',
+  )
   expect(api.requests.some((item) => item.url.pathname === '/api/v1/bookings/' + bookingId)).toBe(
     false,
   )
@@ -378,6 +381,8 @@ for (const role of ['PROVIDER', 'ADMIN']) {
     if (role === 'ADMIN') {
       await expect(page).toHaveURL('/admin/bookings')
       await expect(page.locator('.site-header, .site-footer')).toHaveCount(0)
+    } else {
+      await expect(page).toHaveURL('/provider/bookings')
     }
     await page.getByRole('textbox', { name: 'ID khách hàng', exact: true }).fill(userId)
     await page.getByRole('textbox', { name: 'ID sân', exact: true }).fill(courtId)
@@ -401,7 +406,7 @@ for (const role of ['PROVIDER', 'ADMIN']) {
     await expect(page.getByRole('article').getByText('Đã hủy', { exact: true })).toBeVisible()
     await page
       .getByRole('navigation', {
-        name: role === 'ADMIN' ? 'Quản trị hệ thống' : 'Quản lý đặt sân và thanh toán',
+        name: role === 'ADMIN' ? 'Quản trị hệ thống' : 'Điều hướng kênh chủ sân',
       })
       .getByRole('link', { name: 'Thanh toán', exact: true })
       .click()

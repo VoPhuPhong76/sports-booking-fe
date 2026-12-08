@@ -126,7 +126,7 @@ async function setup(page: Page, failFirstVerification = false) {
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
   await expect(page).not.toHaveURL(/\/login/)
   await page.goto('/provider/courts/' + courtId + '/images')
-  await expect(page.getByRole('heading', { name: 'Ảnh sân', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /^Ảnh sân \(\d+\/10 ảnh\)$/ })).toBeVisible()
   await page
     .getByLabel('Chọn ảnh PNG hoặc JPEG')
     .setInputFiles({ name: 'court.png', mimeType: 'image/png', buffer: png })
@@ -143,9 +143,12 @@ test('uploads directly, verifies, attaches, privately previews and deletes an im
   await expect.poll(() => counts.get).toBe(1)
   expect(counts.put).toBe(1)
   expect(counts.attached).toBe(1)
-  page.on('dialog', (dialog) => dialog.accept())
   await page.getByRole('button', { name: 'Xóa ảnh', exact: true }).click()
-  await expect(page.getByText('Sân chưa có ảnh.', { exact: true })).toBeVisible()
+  await page
+    .getByRole('dialog', { name: 'Xóa ảnh sân' })
+    .getByRole('button', { name: 'Xóa ảnh', exact: true })
+    .click()
+  await expect(page.getByRole('heading', { name: 'Sân chưa có ảnh', exact: true })).toBeVisible()
 })
 
 test('verification retry does not upload the bytes again', async ({ page }) => {

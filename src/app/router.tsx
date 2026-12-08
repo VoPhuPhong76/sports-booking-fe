@@ -114,7 +114,7 @@ export const router = createBrowserRouter([
       {
         element: <ProtectedRoute roles={['PROVIDER', 'ADMIN']} />,
         children: [
-          { path: 'management', element: <Navigate to="/management/bookings" replace /> },
+          { path: 'management', element: <Navigate to="/provider/bookings" replace /> },
           {
             path: 'management/bookings',
             lazy: () => import('@/features/bookings/pages/managed-bookings-page'),
@@ -125,22 +125,73 @@ export const router = createBrowserRouter([
           },
         ],
       },
+      { path: '403', lazy: () => import('@/pages/forbidden-page') },
+      { path: '*', lazy: () => import('@/pages/not-found-page') },
+    ],
+  },
+  {
+    HydrateFallback: LoadingState,
+    ErrorBoundary: RouteError,
+    element: <ProtectedRoute roles={['PROVIDER']} />,
+    children: [
       {
-        element: <ProtectedRoute roles={['PROVIDER']} />,
+        path: 'provider',
+        lazy: () => import('@/features/provider/components/provider-layout'),
         children: [
+          { index: true, lazy: () => import('@/features/provider/pages/provider-dashboard-page') },
           {
-            path: 'provider/courts/:id/images',
+            path: 'courts',
+            lazy: () => import('@/features/provider/pages/provider-courts-page'),
+          },
+          {
+            path: 'courts/new',
+            lazy: () => import('@/features/provider/pages/create-court-page'),
+          },
+          {
+            path: 'courts/:id/edit',
+            lazy: () => import('@/features/provider/pages/edit-court-page'),
+          },
+          {
+            path: 'courts/:id/images',
             lazy: () => import('@/features/provider/pages/court-images-page'),
           },
           {
-            path: 'provider/courts/new',
-            lazy: () => import('@/features/provider/pages/create-court-page'),
+            path: 'courts/:id/schedule',
+            lazy: () => import('@/features/provider/pages/court-schedule-config-page'),
           },
-          { path: 'provider', lazy: () => import('@/features/provider/pages/provider-page') },
+          {
+            path: 'schedule',
+            lazy: () => import('@/features/provider/pages/provider-schedule-page'),
+          },
+          {
+            path: 'reviews',
+            lazy: () => import('@/features/provider/pages/provider-reviews-page'),
+          },
+          {
+            path: 'bookings',
+            lazy: () => import('@/features/bookings/pages/managed-bookings-page'),
+          },
+          {
+            path: 'bookings/:id',
+            lazy: () => import('@/features/bookings/pages/booking-detail-page'),
+          },
+          {
+            path: 'payments',
+            lazy: () => import('@/features/payments/pages/managed-payments-page'),
+          },
+          {
+            path: 'payments/:id',
+            lazy: () => import('@/features/payments/pages/payment-detail-page'),
+          },
+          { path: 'account', lazy: () => import('@/features/auth/pages/account-page') },
+          {
+            path: 'account/security',
+            lazy: () => import('@/features/identity/pages/security-page'),
+          },
+          { path: 'notifications', element: <Navigate to="/provider" replace /> },
+          { path: '*', lazy: () => import('@/pages/not-found-page') },
         ],
       },
-      { path: '403', lazy: () => import('@/pages/forbidden-page') },
-      { path: '*', lazy: () => import('@/pages/not-found-page') },
     ],
   },
   {

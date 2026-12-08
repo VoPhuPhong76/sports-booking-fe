@@ -89,6 +89,10 @@ test('provider creates a draft court from the active sports catalogue', async ({
       name: 'Sân thử',
       address: '12 Đường A',
       city: 'TP Hồ Chí Minh',
+      ward: null,
+      description: null,
+      amenities: [],
+      rules: null,
     })
     return route.fulfill({ status: 201, json: envelope({ id: targetId }) })
   })
@@ -99,5 +103,5 @@ test('provider creates a draft court from the active sports catalogue', async ({
   await page.getByLabel('Địa chỉ').fill('12 Đường A')
   await page.getByLabel('Thành phố').fill('TP Hồ Chí Minh')
   await page.getByRole('button', { name: 'Tạo sân nháp' }).click()
-  await expect(page).toHaveURL(/\/provider$/)
+  await expect(page).toHaveURL('/provider/courts')
 })

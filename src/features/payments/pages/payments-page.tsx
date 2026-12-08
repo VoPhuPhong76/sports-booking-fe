@@ -88,7 +88,7 @@ export function PaymentListPage({ managed = false }: { managed?: boolean }) {
 
   return (
     <div className="container page-container payments-page">
-      {managed && !workspace.admin && <ManagementNav />}
+      {managed && !workspace.admin && !workspace.provider && <ManagementNav />}
       <div className="booking-page-heading">
         <div className="page-heading">
           <p className="eyebrow">

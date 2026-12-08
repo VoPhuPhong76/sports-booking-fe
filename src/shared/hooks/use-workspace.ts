@@ -1,6 +1,7 @@
 import { useLocation } from 'react-router'
-import { isAdminPath, workspacePaths } from '@/shared/auth/workspace'
+import { isAdminPath, isProviderPath, workspacePaths } from '@/shared/auth/workspace'
 
 export function useWorkspace() {
-  return workspacePaths(isAdminPath(useLocation().pathname))
+  const { pathname } = useLocation()
+  return workspacePaths(isAdminPath(pathname), isProviderPath(pathname))
 }

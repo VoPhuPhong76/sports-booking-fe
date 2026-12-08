@@ -29,7 +29,11 @@ export function Component() {
   const managed = user?.roles.some((role) => role === 'PROVIDER' || role === 'ADMIN')
   const backPath = recordReturnPath(
     location.state,
-    workspace.admin ? workspace.payments : managed ? '/management/payments' : '/payments',
+    workspace.admin || workspace.provider
+      ? workspace.payments
+      : managed
+        ? '/provider/payments'
+        : '/payments',
   )
   return (
     <article className="container page-container payment-detail-page">

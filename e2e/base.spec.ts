@@ -158,7 +158,7 @@ test('provider can access owned court list', async ({ page }) => {
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
   await page.getByRole('link', { name: 'Sân của tôi', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Sân của tôi', exact: true })).toBeVisible()
-  await expect(page.getByRole('cell', { name: 'Sân thử nghiệm', exact: true })).toBeVisible()
+  await expect(page.getByRole('table').getByText(court.name, { exact: true })).toBeVisible()
 })
 
 test('mobile layout fits and routes to the 404 page', async ({ page }) => {

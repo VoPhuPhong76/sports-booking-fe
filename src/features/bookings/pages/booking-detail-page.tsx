@@ -134,7 +134,7 @@ function BookingPayments({
           </div>
         )
       })}
-      {payments.isSuccess && !workspace.admin && (
+      {payments.isSuccess && !workspace.admin && !workspace.provider && (
         <BookingCheckout
           booking={booking}
           payments={payments.data}
@@ -168,14 +168,17 @@ export function Component() {
   }
   const backPath = recordReturnPath(
     location.state,
-    workspace.admin
+    workspace.admin || workspace.provider
       ? workspace.bookings
       : auth.user?.roles.includes('PROVIDER')
-        ? '/management/bookings'
+        ? '/provider/bookings'
         : '/bookings',
   )
   const backLabel =
-    workspace.admin || backPath.startsWith('/management')
+    workspace.admin ||
+    workspace.provider ||
+    backPath.startsWith('/management') ||
+    backPath.startsWith('/provider')
       ? 'Quay lại quản lý'
       : backPath.startsWith('/payments')
         ? 'Lịch sử thanh toán'
@@ -349,6 +352,7 @@ export function Component() {
       </div>
       {(data.status === 'EXPIRED' || cancelled || data.status === 'COMPLETED') &&
         !workspace.admin &&
+        !workspace.provider &&
         courtIds.length === 1 &&
         auth.user?.id === data.customerId && (
           <Link

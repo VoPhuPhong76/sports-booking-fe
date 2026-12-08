@@ -1,6 +1,6 @@
 import { LogoutButton } from './logout-button'
 import { Link, NavLink, Navigate, Outlet, useLocation } from 'react-router'
-import { adminDestination, loginDestination } from '@/shared/auth/workspace'
+import { adminDestination, loginDestination, providerDestination } from '@/shared/auth/workspace'
 import { LoadingState } from './page-state'
 import {
   ArrowUpRight,
@@ -48,6 +48,18 @@ export function AppLayout() {
       />
     )
   }
+  if (
+    auth.user?.roles.includes('PROVIDER') &&
+    /^\/management(?:\/(bookings|payments))?$/.test(location.pathname)
+  ) {
+    return (
+      <Navigate
+        replace
+        state={location.state}
+        to={providerDestination(location.pathname, location.search)}
+      />
+    )
+  }
   const navigation = (
     <nav aria-label="Điều hướng chính" className="main-nav">
       <NavLink end className={({ isActive }) => 'nav-link' + (isActive ? ' active' : '')} to="/">
@@ -69,7 +81,7 @@ export function AppLayout() {
           className={({ isActive }) => 'nav-link' + (isActive ? ' active' : '')}
           to="/provider"
         >
-          <MapPin size={16} aria-hidden="true" /> Sân của tôi
+          <MapPin size={16} aria-hidden="true" /> Kênh chủ sân
         </NavLink>
       )}
       {auth.user?.roles.includes('CUSTOMER') && (
@@ -78,14 +90,6 @@ export function AppLayout() {
           to="/payments"
         >
           <CreditCard size={16} aria-hidden="true" /> Thanh toán của tôi
-        </NavLink>
-      )}
-      {auth.user?.roles.some((role) => role === 'PROVIDER' || role === 'ADMIN') && (
-        <NavLink
-          className={({ isActive }) => 'nav-link' + (isActive ? ' active' : '')}
-          to="/management"
-        >
-          <LayoutGrid size={16} aria-hidden="true" /> Quản lý đặt sân
         </NavLink>
       )}
       {canAdmin(auth.user) && (
