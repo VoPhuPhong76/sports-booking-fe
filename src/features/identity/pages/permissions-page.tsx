@@ -20,7 +20,7 @@ export function Component() {
       <h1>Danh mục quyền</h1>
       <p>Tra cứu mã quyền và nhóm chức năng tương ứng.</p>
       <form
-        className="identity-actions"
+        className="admin-filter"
         onSubmit={(event) => {
           event.preventDefault()
           const value = String(new FormData(event.currentTarget).get('module') ?? '').trim()

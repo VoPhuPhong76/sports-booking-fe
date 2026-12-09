@@ -1,0 +1,54 @@
+.court-card-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-block: 12px;
+}
+
+.court-card-facts div {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--paper, #f5f6ef);
+}
+
+.court-card-facts dt {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.76rem;
+}
+
+.court-card-facts dd {
+  margin: 4px 0 0;
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.court-location,
+.court-map-editor {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.court-location {
+  margin-block: 20px;
+}
+
+.court-location p {
+  margin: 0;
+}
+
+.court-map-editor {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.court-map {
+  isolation: isolate;
+  width: 100%;
+  height: clamp(260px, 45vw, 390px);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}

@@ -139,6 +139,77 @@
 .admin-main .form-field {
   max-width: 42rem;
 }
+
+.admin-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.admin-filter .form-field {
+  flex: 0 1 15rem;
+  margin: 0;
+  min-width: 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.admin-filter .form-field :is(input, select),
+.admin-sport-form .form-field :is(select, textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #cfd8cb;
+  border-radius: 8px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+}
+
+.admin-filter .button {
+  min-height: 44px;
+}
+
+.admin-sport-heading h1 {
+  margin: 0;
+}
+
+.admin-sports,
+.admin-sports .identity-stack {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.admin-sports .image-uploader input[type='file'] {
+  max-width: 100%;
+}
+
+.admin-sport-form .form-field {
+  margin: 0;
+}
+
+.sport-photo-cell {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+}
+
+.sport-photo-cell img {
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.admin-main :is(h2, h3)[tabindex='-1'] {
+  scroll-margin-top: 90px;
+}
+
+@media (max-width: 540px) {
+  .admin-filter .form-field {
+    flex: 1 0 100%;
+  }
+}
 .admin-main > .container {
   width: 100%;
   margin: 0;

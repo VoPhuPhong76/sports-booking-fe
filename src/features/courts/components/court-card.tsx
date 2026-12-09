@@ -1,13 +1,16 @@
 import { useState } from 'react'
-import { ArrowRight, MapPin } from 'lucide-react'
+import { ArrowRight, Clock3, MapPin, Wallet } from 'lucide-react'
 import { Link } from 'react-router'
 import { assetUrl } from '@/shared/utils/assets'
+import { formatMoney } from '@/shared/utils/format'
+import './court-discovery.css'
 import type { Court } from '../types'
 
 export function CourtCard({ court, date }: { court: Court; date?: string }) {
   const [failedCover, setFailedCover] = useState<string>()
   const cover = court.coverImageUrl ? assetUrl(court.coverImageUrl) : undefined
   const detailPath = '/courts/' + court.id + (date ? '?' + new URLSearchParams({ date }) : '')
+  const details = date ? null : court.cardDetails
   return (
     <article className="court-card">
       <Link to={detailPath} className="court-media" aria-label={'Xem ' + court.name}>
@@ -30,6 +33,32 @@ export function CourtCard({ court, date }: { court: Court; date?: string }) {
           <MapPin size={16} aria-hidden="true" />
           <span>{[court.address, court.ward, court.city].filter(Boolean).join(', ')}</span>
         </p>
+        {details && (
+          <dl className="court-card-facts">
+            <div>
+              <dt>
+                <Clock3 size={15} aria-hidden="true" /> Giờ theo lịch hôm nay
+              </dt>
+              <dd>
+                {details.openingTime && details.closingTime
+                  ? details.openingTime.slice(0, 5) + ' – ' + details.closingTime.slice(0, 5)
+                  : 'Chưa có lịch'}
+              </dd>
+            </div>
+            <div>
+              <dt>
+                <Wallet size={15} aria-hidden="true" /> Giá niêm yết
+              </dt>
+              <dd>
+                {details.minPricePerHour == null
+                  ? 'Chưa cập nhật'
+                  : (details.minPricePerHour === details.maxPricePerHour ? '' : 'Từ ') +
+                    formatMoney(details.minPricePerHour) +
+                    '/giờ'}
+              </dd>
+            </div>
+          </dl>
+        )}
         {court.amenities.length > 0 && (
           <ul className="court-perks" aria-label="Tiện ích">
             {court.amenities.slice(0, 2).map((item, index) => (

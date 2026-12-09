@@ -29,14 +29,17 @@ export function SportPicker({
       <select
         id={id}
         className="sport-picker"
-        name="sportId"
+        name="sportCode"
         value={value ?? localValue}
         onChange={onChange ?? ((event) => setLocalValue(event.target.value))}
         disabled={disabled}
       >
         <option value="">{allLabel}</option>
+        {value && !sports?.some((sport) => sport.code === value) && (
+          <option value={value}>Môn đã chọn</option>
+        )}
         {sports?.map((sport) => (
-          <option key={sport.id} value={sport.id} data-sport={sport.code}>
+          <option key={sport.id} value={sport.code} data-sport={sport.code}>
             {sport.name}
           </option>
         ))}

@@ -57,6 +57,7 @@ export type CreateCourtRequest = {
 }
 
 export type UpdateCourtRequest = {
+  location?: { latitude: number | null; longitude: number | null }
   version: number
   sportId: string
   name: string

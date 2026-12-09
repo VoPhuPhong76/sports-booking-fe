@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '@/shared/auth/use-auth'
 import { session } from '@/shared/auth/session'
@@ -7,6 +7,7 @@ import { EmptyState, ErrorState, SectionLoadingState } from '@/shared/components
 import { usePageLoading } from '@/shared/hooks/use-page-loading'
 import { ImageUploader } from '@/shared/uploads/image-uploader'
 import { sportsAdminApi, sportStatus, type ManagedSport } from './sports-api'
+import { defaultSportImages } from './default-sport-images'
 
 const labels = { ACTIVE: 'Đang hoạt động', INACTIVE: 'Ngừng hoạt động' }
 
@@ -19,6 +20,7 @@ function SportImage({
   userId: string
   large?: boolean
 }) {
+  const [failedUrl, setFailedUrl] = useState<string>()
   const image = useQuery({
     queryKey: ['managed-sport-image', userId, path],
     queryFn: ({ signal }) => sportsAdminApi.image(path, userId, signal),
@@ -26,7 +28,18 @@ function SportImage({
     gcTime: 30_000,
   })
 
-  if (image.isError) return <span>Chưa tải được ảnh</span>
+  if (image.isError || (image.data && image.data === failedUrl))
+    return (
+      <Button
+        variant="ghost"
+        onClick={() => {
+          setFailedUrl(undefined)
+          void image.refetch()
+        }}
+      >
+        Tải lại ảnh
+      </Button>
+    )
   if (!image.data) return <span>Đang tải ảnh…</span>
   return (
     <img
@@ -36,6 +49,7 @@ function SportImage({
       height={large ? 100 : 40}
       style={{ objectFit: 'cover', borderRadius: 6 }}
       loading={large ? 'eager' : 'lazy'}
+      onError={() => setFailedUrl(image.data)}
     />
   )
 }
@@ -45,12 +59,20 @@ function SportForm({
   userId,
   onSaved,
   onClose,
+  focusPhoto = false,
 }: {
   sport?: ManagedSport
   userId: string
   onSaved: (sport: ManagedSport) => Promise<void>
   onClose: () => void
+  focusPhoto?: boolean
 }) {
+  const heading = useRef<HTMLHeadingElement>(null)
+  const photoHeading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    const target = focusPhoto ? photoHeading.current : heading.current
+    target?.focus()
+  }, [focusPhoto])
   const [message, setMessage] = useState('')
   const save = useMutation({
     mutationFn: (fields: Parameters<typeof sportsAdminApi.create>[0]) =>
@@ -94,8 +116,10 @@ function SportForm({
       className="content-panel identity-stack"
       aria-label={sport ? 'Chỉnh sửa môn' : 'Tạo môn'}
     >
-      <h2>{sport ? 'Chỉnh sửa môn' : 'Tạo môn thể thao'}</h2>
-      <form className="identity-stack" onSubmit={submit}>
+      <h2 tabIndex={-1} ref={heading}>
+        {sport ? 'Chỉnh sửa môn' : 'Tạo môn thể thao'}
+      </h2>
+      <form className="identity-stack admin-sport-form" onSubmit={submit}>
         <label className="form-field">
           Mã môn
           <input name="code" required maxLength={30} defaultValue={sport?.code} />
@@ -128,7 +152,10 @@ function SportForm({
       {save.isError && <ErrorState title="Chưa lưu được môn" error={save.error} />}
       {sport && (
         <>
-          <h3>Ảnh đại diện</h3>
+          <h3 tabIndex={-1} ref={photoHeading}>
+            Ảnh đại diện
+          </h3>
+          {!sport.imageUrl && <p className="muted">Chưa tải ảnh riêng cho môn này.</p>}
           {sport.imageUrl && (
             <div className="identity-stack">
               <SportImage path={sport.imageUrl} userId={userId} large />
@@ -153,6 +180,7 @@ function SportForm({
           {removeImage.isError && <ErrorState title="Chưa gỡ được ảnh" error={removeImage.error} />}
         </>
       )}
+      {!sport && <p className="muted">Sau khi tạo môn, bạn có thể tải ảnh đại diện.</p>}
     </section>
   )
 }
@@ -160,6 +188,7 @@ function SportForm({
 function SportsPage({ userId }: { userId: string }) {
   const client = useQueryClient()
   const [selection, setSelection] = useState<string | null>(null)
+  const [focusPhoto, setFocusPhoto] = useState(false)
   const [filters, setFilters] = useState({ keyword: '', status: '' })
   const list = useQuery({
     queryKey: ['admin-sports', userId, filters],
@@ -200,10 +229,17 @@ function SportsPage({ userId }: { userId: string }) {
   })
 
   return (
-    <section className="identity-stack">
-      <div className="page-heading">
+    <section className="identity-stack admin-sports">
+      <div className="identity-heading admin-sport-heading">
         <h1>Môn thể thao</h1>
-        <Button onClick={() => setSelection('')}>Thêm môn</Button>
+        <Button
+          onClick={() => {
+            setFocusPhoto(false)
+            setSelection('')
+          }}
+        >
+          Thêm môn
+        </Button>
       </div>
       {selection === '' && (
         <SportForm key="new" userId={userId} onSaved={onSaved} onClose={() => setSelection(null)} />
@@ -221,12 +257,13 @@ function SportsPage({ userId }: { userId: string }) {
               userId={userId}
               onSaved={onSaved}
               onClose={() => setSelection(null)}
+              focusPhoto={focusPhoto}
             />
           )}
         </>
       )}
       <form
-        className="identity-actions"
+        className="admin-filter"
         role="search"
         onSubmit={(event) => {
           event.preventDefault()
@@ -260,7 +297,7 @@ function SportsPage({ userId }: { userId: string }) {
         <EmptyState title="Không tìm thấy môn" description="Thử đổi từ khóa hoặc trạng thái." />
       )}
       {Boolean(list.data?.length) && (
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Danh mục môn thể thao">
           <table>
             <thead>
               <tr>
@@ -275,7 +312,31 @@ function SportsPage({ userId }: { userId: string }) {
               {list.data?.map((sport) => (
                 <tr key={sport.id}>
                   <td>
-                    {sport.imageUrl ? <SportImage path={sport.imageUrl} userId={userId} /> : '—'}
+                    <div className="sport-photo-cell">
+                      {sport.imageUrl ? (
+                        <SportImage key={sport.imageUrl} path={sport.imageUrl} userId={userId} />
+                      ) : (
+                        defaultSportImages[sport.code] && (
+                          <img
+                            src={defaultSportImages[sport.code]}
+                            alt="Ảnh mặc định"
+                            width={56}
+                            height={40}
+                          />
+                        )
+                      )}
+                      <button
+                        className="text-link"
+                        type="button"
+                        onClick={() => {
+                          setFocusPhoto(true)
+                          setSelection(sport.id)
+                        }}
+                        aria-label={`${sport.imageUrl ? 'Đổi' : 'Thêm'} ảnh ${sport.name}`}
+                      >
+                        {sport.imageUrl ? 'Đổi ảnh' : 'Thêm ảnh'}
+                      </button>
+                    </div>
                   </td>
                   <td>{sport.code}</td>
                   <td>{sport.name}</td>
@@ -288,7 +349,10 @@ function SportsPage({ userId }: { userId: string }) {
                     <div className="identity-actions">
                       <Button
                         variant="secondary"
-                        onClick={() => setSelection(sport.id)}
+                        onClick={() => {
+                          setFocusPhoto(false)
+                          setSelection(sport.id)
+                        }}
                         aria-label={'Sửa ' + sport.name}
                       >
                         Sửa

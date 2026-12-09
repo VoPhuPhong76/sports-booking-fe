@@ -28,11 +28,20 @@ export interface Court {
   rules: string | null
   images: CourtImage[]
   coverImageUrl: string | null
+  location?: CourtLocation | null
+  cardDetails?: {
+    date: string
+    openingTime: string | null
+    closingTime: string | null
+    minPricePerHour: number | null
+    maxPricePerHour: number | null
+  } | null
 }
 export interface CourtFilters {
   keyword?: string
   city?: string
   sportId?: string
+  sportCode?: string
   page?: number
   size?: number
 }
@@ -64,3 +73,4 @@ export interface CourtAvailabilitySlot extends CourtScheduleSlot {
 export interface CourtAvailability extends CourtSchedule {
   slots: CourtAvailabilitySlot[]
 }
+export type CourtLocation = { latitude: number; longitude: number }

@@ -16,37 +16,47 @@ import { readPage } from '@/shared/utils/format'
 
 export function Component() {
   const [params, setParams] = useFilterParams()
+  const sportCode = params.get('sportCode')?.trim().toUpperCase() || ''
+  const sportId = sportCode ? '' : params.get('sportId') || ''
+  const sports = useSports()
+  const selectedSport = sports.data?.find((sport) =>
+    sportCode ? sport.code === sportCode : sport.id === sportId,
+  )
   const draft = useFilterDraft({
     keyword: params.get('keyword') || '',
     city: params.get('city') || '',
-    sportId: params.get('sportId') || '',
+    sportCode: sportCode || selectedSport?.code || sportId,
   })
   const page = readPage(params.get('page'))
-  const sports = useSports()
   usePageLoading(sports.isLoading)
   const filterValues = {
     keyword: params.get('keyword'),
     city: params.get('city'),
-    sportId:
-      sports.data?.find((sport) => sport.id === params.get('sportId'))?.name ??
-      (params.has('sportId') ? 'Môn đã chọn' : null),
+    sportCode: selectedSport?.name ?? (sportCode || (sportId ? 'Môn đã chọn' : null)),
   }
   const courts = useCourts({
     keyword: params.get('keyword') || undefined,
     city: params.get('city') || undefined,
-    sportId: params.get('sportId') || undefined,
+    sportId: sportId || undefined,
+    sportCode: sportCode || undefined,
     page,
     size: 9,
   })
 
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setParams(courtSearchParams(event.currentTarget))
+    const next = courtSearchParams(event.currentTarget)
+    if (sportId && next.get('sportCode') === sportId) {
+      next.delete('sportCode')
+      next.set('sportId', sportId)
+    }
+    setParams(next)
   }
 
   function removeFilter(field: (typeof searchFields)[number]) {
     const next = new URLSearchParams(params)
     next.delete(field)
+    if (field === 'sportCode') next.delete('sportId')
     next.delete('page')
     setParams(next)
   }
@@ -75,7 +85,7 @@ export function Component() {
         <SportPicker
           id="court-sport"
           sports={sports.data}
-          {...draft.field('sportId')}
+          {...draft.field('sportCode')}
           allLabel="Tất cả môn"
         />
         <Button type="submit">
@@ -100,7 +110,11 @@ export function Component() {
           )}
         </div>
       )}
-      <CourtRecommendations city={params.get('city') || ''} sportId={params.get('sportId') || ''} />
+      <CourtRecommendations
+        city={params.get('city') || ''}
+        sportId={sportId}
+        sportCode={sportCode}
+      />
       <ResultsRegion
         fullPage
         label="Kết quả tìm sân"
