@@ -1,4 +1,4 @@
-export const searchFields = ['keyword', 'city', 'sportId'] as const
+export const searchFields = ['keyword', 'city', 'sportCode'] as const
 
 export function courtSearchParams(form: HTMLFormElement) {
   const fields = new FormData(form)

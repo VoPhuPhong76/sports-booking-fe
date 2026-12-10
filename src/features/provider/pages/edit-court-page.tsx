@@ -15,7 +15,8 @@ import {
 import { courtImagesApi } from '@/features/courts/image-api'
 import { useSports } from '@/features/courts/queries'
 import { usePageLoading } from '@/shared/hooks/use-page-loading'
-import type { Court, CourtImage, Sport } from '@/features/courts/types'
+import type { Court, CourtImage, CourtLocation, Sport } from '@/features/courts/types'
+import { CourtLocationEditor } from '@/features/courts/components/court-location'
 import { ApiError } from '@/shared/api/errors'
 import { withCurrentUser } from '@/shared/auth/require-user'
 import { session } from '@/shared/auth/session'
@@ -42,6 +43,7 @@ import { COURT_LIMITS, courtStatusBadgeMap, validateCourtFields } from '../court
 import { useOwnedCourt, useUpdateCourt } from '../queries'
 
 type CourtDraft = {
+  location: CourtLocation | null
   version: number | undefined
   sportId: string
   name: string
@@ -55,6 +57,7 @@ type CourtDraft = {
 
 function toDraft(court: Court): CourtDraft {
   return {
+    location: court.location ?? null,
     version: court.version,
     sportId: court.sportId,
     name: court.name,
@@ -183,6 +186,7 @@ function EditCourtForm({
 
   const form = draft ?? toDraft(court)
   const {
+    location,
     version: trackedVersion,
     sportId,
     name,
@@ -217,6 +221,8 @@ function EditCourtForm({
     draft !== null &&
     (sportId !== court.sportId ||
       name !== court.name ||
+      location?.latitude !== court.location?.latitude ||
+      location?.longitude !== court.location?.longitude ||
       address !== court.address ||
       city !== court.city ||
       ward !== (court.ward ?? '') ||
@@ -280,6 +286,9 @@ function EditCourtForm({
       const updated = await update.mutateAsync({
         version: trackedVersion,
         ...validated.normalized,
+        ...(location !== (court.location ?? null) && {
+          location: location ?? { latitude: null, longitude: null },
+        }),
       })
       setDraft(null)
       toast.success('Đã cập nhật thông tin sân', updated.name)
@@ -412,6 +421,12 @@ function EditCourtForm({
                     onChange={(event) => updateDraft({ ward: event.target.value })}
                   />
                 </div>
+                <CourtLocationEditor
+                  location={location}
+                  city={city}
+                  disabled={update.isPending || reloadingLatest}
+                  onChange={(point) => updateDraft({ location: point })}
+                />
               </div>
 
               <div className="provider-form-section">

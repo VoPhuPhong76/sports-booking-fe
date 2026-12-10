@@ -29,6 +29,21 @@ export const courtSchema = z.object({
   rules: z.string().nullable(),
   images: z.array(courtImageSchema),
   coverImageUrl: z.string().nullable(),
+  location: z
+    .object({
+      latitude: z.number().min(-90).max(90),
+      longitude: z.number().min(-180).max(180),
+    })
+    .nullish(),
+  cardDetails: z
+    .object({
+      date: z.string(),
+      openingTime: z.string().nullable(),
+      closingTime: z.string().nullable(),
+      minPricePerHour: money.nullable(),
+      maxPricePerHour: money.nullable(),
+    })
+    .nullish(),
 })
 export const courtPageSchema = pageSchema(courtSchema)
 export const sportsSchema = z.array(sportSchema)

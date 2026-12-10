@@ -18,8 +18,7 @@ import { courtSearchParams } from '@/features/courts/search-filters'
 import { FinderField } from '@/shared/components/finder-field'
 import { Button } from '@/shared/components/button'
 import heroPhoto from '@/assets/home/court-hero.webp'
-import badmintonPhoto from '@/assets/home/badminton.webp'
-import footballPhoto from '@/assets/home/football.webp'
+import { defaultSportImages } from '@/features/sports/default-sport-images'
 import '@/styles/home.css'
 
 const guides = [
@@ -39,7 +38,6 @@ const guides = [
     icon: CheckCheck,
   },
 ]
-const sportPhotos: Record<string, string> = { FOOTBALL: footballPhoto, BADMINTON: badmintonPhoto }
 const suggestedSports = [
   { code: 'FOOTBALL', name: 'Bóng đá', description: 'Tìm sân bóng đá theo từ khóa' },
   { code: 'BADMINTON', name: 'Cầu lông', description: 'Tìm sân cầu lông theo từ khóa' },
@@ -129,12 +127,12 @@ export function Component() {
         <div className="home-sports-grid">
           {choices.map((sport) => {
             const params = new URLSearchParams(
-              'id' in sport ? { sportId: sport.id } : { keyword: sport.name },
+              'id' in sport ? { sportCode: sport.code } : { keyword: sport.name },
             )
             const photo =
               'imageUrl' in sport && sport.imageUrl
                 ? assetUrl(sport.imageUrl)
-                : sportPhotos[sport.code]
+                : defaultSportImages[sport.code]
             return (
               <Link
                 key={'id' in sport ? sport.id : sport.code}

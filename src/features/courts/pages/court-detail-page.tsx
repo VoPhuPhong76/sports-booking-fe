@@ -6,6 +6,7 @@ import { Link, useParams } from 'react-router'
 import { ArrowLeft, MapPin, Check, ListChecks } from 'lucide-react'
 import { useCourt } from '../queries'
 import { CourtBookingPanel } from '../components/court-booking-panel'
+import { CourtLocationPanel } from '../components/court-location'
 import { assetUrl } from '@/shared/utils/assets'
 import { ErrorState, SectionLoadingState } from '@/shared/components/page-state'
 import { usePageLoading } from '@/shared/hooks/use-page-loading'
@@ -71,6 +72,7 @@ export function Component() {
         </div>
       )}
       <CourtBookingPanel courtId={data.id} />
+      <CourtLocationPanel key={'location-' + data.id} court={data} />
       <CourtReviews key={data.id} courtId={data.id} ownerId={data.ownerId} />
       <div className="detail-columns">
         <section className="content-panel">

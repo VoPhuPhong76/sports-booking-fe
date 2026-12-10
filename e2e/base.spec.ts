@@ -25,6 +25,14 @@ const court = {
   rules: 'Mang giày thể thao.',
   images: [],
   coverImageUrl: null,
+  location: { latitude: 10.7769, longitude: 106.7009 },
+  cardDetails: {
+    date: '2026-12-09',
+    openingTime: '06:00:00',
+    closingTime: '22:00:00',
+    minPricePerHour: 120000,
+    maxPricePerHour: 180000,
+  },
 }
 function envelope(data: unknown) {
   return { code: 'SUCCESS', message: 'OK', data, timestamp: '', path: '' }
@@ -110,18 +118,28 @@ test('home, search and detail navigate using backend-shaped responses', async ({
   await expect(page.getByRole('heading', { name: 'Cầu lông', exact: true })).toBeVisible()
   await page.getByLabel('Tên sân hoặc khu vực', { exact: true }).fill('san thu')
   await page.getByLabel('Thành phố', { exact: true }).selectOption('Hồ Chí Minh')
-  await page.getByLabel('Môn thể thao', { exact: true }).selectOption(sportId)
+  await page.getByLabel('Môn thể thao', { exact: true }).selectOption('BADMINTON')
   await page.getByRole('button', { name: 'Tìm sân', exact: true }).click()
-  await expect(page).toHaveURL(/keyword=san\+thu&city=.*&sportId=/)
+  await expect(page).toHaveURL(/keyword=san\+thu&city=.*&sportCode=BADMINTON/)
   await page.reload()
   await expect(page.getByLabel('Thành phố', { exact: true })).toHaveValue('Hồ Chí Minh')
   await page.getByRole('button', { name: 'Bỏ lọc Cầu lông' }).click()
-  await expect(page).not.toHaveURL(/sportId=/)
+  await expect(page).not.toHaveURL(/sportCode=/)
   await expect(page.getByLabel('Thành phố', { exact: true })).toHaveValue('Hồ Chí Minh')
   await expect(page.getByRole('heading', { name: 'Sân thử nghiệm', exact: true })).toBeVisible()
+  await expect(page.getByText('06:00 – 22:00')).toBeVisible()
+  await expect(page.getByText(/120\.000.*\/giờ/)).toBeVisible()
   await page.getByRole('heading', { name: 'Sân thử nghiệm', exact: true }).getByRole('link').click()
   await expect(page.getByRole('heading', { name: 'Về sân', exact: true })).toBeVisible()
   await expect(page.getByText('Mang giày thể thao.')).toBeVisible()
+  await page.route('https://tile.openstreetmap.org/**', (route) => route.abort())
+  await page.getByRole('button', { name: 'Xem bản đồ' }).click()
+  await expect(page.getByRole('region', { name: 'Bản đồ OpenStreetMap' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'OpenStreetMap', exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Mở OpenStreetMap' })).toHaveAttribute(
+    'href',
+    /mlat=10\.7769/,
+  )
 })
 
 test('login validates, restores session after reload, blocks provider role and logs out', async ({
@@ -159,6 +177,37 @@ test('provider can access owned court list', async ({ page }) => {
   await page.getByRole('link', { name: 'Sân của tôi', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Sân của tôi', exact: true })).toBeVisible()
   await expect(page.getByRole('table').getByText(court.name, { exact: true })).toBeVisible()
+})
+
+test('provider pins a court on the map and the saved pin survives reload', async ({ page }) => {
+  let owned = { ...court, location: null as typeof court.location | null, version: 0 }
+  await page.route('https://tile.openstreetmap.org/**', (route) => route.abort())
+  await page.route('**/api/v1/auth/login', (route) =>
+    route.fulfill({ json: envelope(tokenData(['PROVIDER'])) }),
+  )
+  await page.route('**/api/v1/provider/courts/' + court.id, (route) =>
+    route.fulfill({ json: envelope(owned) }),
+  )
+  await page.route('**/api/v1/courts/' + court.id, (route) => {
+    const draft = route.request().postDataJSON()
+    expect(draft.version).toBe(owned.version)
+    expect(draft.location.latitude).toBeCloseTo(10.7769, 3)
+    expect(draft.location.longitude).toBeCloseTo(106.7009, 3)
+    owned = { ...owned, version: owned.version + 1, location: draft.location }
+    return route.fulfill({ json: envelope(owned) })
+  })
+  await page.goto('/login')
+  await page.getByLabel('Email', { exact: true }).fill('test@example.com')
+  await page.getByLabel('Mật khẩu', { exact: true }).fill('example-password')
+  await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
+  await expect(page).not.toHaveURL(/\/login/)
+  await page.goto('/provider/courts/' + court.id + '/edit')
+  await page.getByRole('button', { name: 'Ghim vị trí trên bản đồ' }).click()
+  await page.getByRole('button', { name: 'Ghim tại tâm bản đồ' }).click()
+  await page.getByRole('button', { name: 'Lưu thay đổi' }).click()
+  await expect(page.getByText('Đã cập nhật thông tin sân')).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Đổi vị trí ghim' })).toBeVisible()
 })
 
 test('mobile layout fits and routes to the 404 page', async ({ page }) => {

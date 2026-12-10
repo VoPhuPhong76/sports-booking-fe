@@ -9,7 +9,15 @@ import { formatMoney } from '@/shared/utils/format'
 import { recommendCourts } from './api'
 import './recommendations.css'
 
-export function CourtRecommendations({ city, sportId }: { city: string; sportId: string }) {
+export function CourtRecommendations({
+  city,
+  sportId,
+  sportCode,
+}: {
+  city: string
+  sportId: string
+  sportCode: string
+}) {
   const { user } = useAuth()
   const customerId = user?.roles.includes('CUSTOMER') ? user.id : undefined
   const [schedule, setSchedule] = useState('')
@@ -18,6 +26,7 @@ export function CourtRecommendations({ city, sportId }: { city: string; sportId:
   const params = new URLSearchParams(schedule)
   if (city) params.set('city', city)
   if (sportId) params.set('sportId', sportId)
+  if (sportCode) params.set('sportCode', sportCode)
   const query = params.toString()
   const suggestions = useQuery({
     queryKey: ['court-recommendations', customerId, query],

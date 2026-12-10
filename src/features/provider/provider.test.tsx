@@ -156,6 +156,7 @@ afterEach(() => {
     session.clear()
   })
   vi.restoreAllMocks()
+  vi.useRealTimers()
 })
 
 describe('Provider Workspace & API Flows', () => {
@@ -608,6 +609,7 @@ describe('Provider Workspace & API Flows', () => {
   })
 
   it('integrates operating hours, price rules, and closures HTTP endpoints and UI flows', async () => {
+    vi.setSystemTime(new Date('2026-12-08T02:00:00Z'))
     const user = userEvent.setup()
     const courtId = sampleCourts[0].id
     const closureId = '99999999-9999-4999-8999-999999999999'
@@ -865,6 +867,7 @@ describe('Provider Workspace & API Flows', () => {
   })
 
   it('keeps one initial schedule loader until all data settles, then loads only changed sections', async () => {
+    vi.setSystemTime(new Date('2026-12-08T02:00:00Z'))
     const user = userEvent.setup()
     const owned = deferred<Awaited<ReturnType<typeof courtsApi.owned>>>()
     const availability = deferred<Awaited<ReturnType<typeof courtsApi.availability>>>()
