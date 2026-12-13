@@ -230,7 +230,11 @@ export async function apiBlob(path: string, options: RequestOptions = {}): Promi
 }
 
 // The stream is authenticated/refreshed like REST, but its lifetime belongs to the caller.
-export async function apiStream(path: string, signal: AbortSignal): Promise<Response> {
+export async function apiStream(
+  path: string,
+  signal: AbortSignal,
+  options: Pick<RequestOptions, 'method' | 'json' | 'expectedUserId'> = {},
+): Promise<Response> {
   const connection = new AbortController()
   const timer = setTimeout(
     () => connection.abort(new DOMException('Connection timed out', 'TimeoutError')),
@@ -238,13 +242,14 @@ export async function apiStream(path: string, signal: AbortSignal): Promise<Resp
   )
   try {
     const response = await performRequest(path, {
+      ...options,
       headers: { Accept: 'text/event-stream' },
       signal: AbortSignal.any([signal, connection.signal]),
     })
     if (!response.ok) throw responseError(response, await readBody(response))
     if (!response.headers.get('Content-Type')?.includes('text/event-stream')) {
       await response.body?.cancel()
-      throw new ApiError(502, 'INVALID_RESPONSE', 'Chưa kết nối được luồng thông báo.')
+      throw new ApiError(502, 'INVALID_RESPONSE', 'Chưa kết nối được luồng dữ liệu.')
     }
     return response
   } finally {
