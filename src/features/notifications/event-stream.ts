@@ -7,15 +7,20 @@ export class EventStreamParser {
   private data: string[] = []
   private size = 0
   private onEvent: (event: ServerEvent) => void
-  constructor(onEvent: (event: ServerEvent) => void) {
+  private maxSize: number
+  constructor(onEvent: (event: ServerEvent) => void, maxSize = 65_536) {
     this.onEvent = onEvent
+    this.maxSize = maxSize
   }
   push(chunk: string) {
     this.buffer += chunk
-    if (this.buffer.length > 65_536) throw new Error('Event stream line too large')
     for (;;) {
       const match = /\r\n|\r|\n/.exec(this.buffer)
-      if (!match || (match[0] === '\r' && match.index === this.buffer.length - 1)) return
+      if (!match || (match[0] === '\r' && match.index === this.buffer.length - 1)) {
+        if (this.buffer.length > this.maxSize) throw new Error('Event stream line too large')
+        return
+      }
+      if (match.index > this.maxSize) throw new Error('Event stream line too large')
       const line = this.buffer.slice(0, match.index)
       this.buffer = this.buffer.slice(match.index + match[0].length)
       if (!line) {
@@ -35,16 +40,21 @@ export class EventStreamParser {
         this.data.push(value)
         this.size += value.length
       }
-      if (this.size > 65_536) throw new Error('Event stream frame too large')
+      if (this.size > this.maxSize) throw new Error('Event stream frame too large')
     }
+  }
+  finish() {
+    // Resolve a CR split at EOF without dispatching an unterminated data frame.
+    if (this.buffer.endsWith('\r')) this.push('\n')
   }
 }
 export async function consumeEventStream(
   body: ReadableStream<Uint8Array>,
   signal: AbortSignal,
   onEvent: (event: ServerEvent) => void,
+  options: { maxFrameSize?: number; complete?: () => boolean } = {},
 ) {
-  const parser = new EventStreamParser(onEvent)
+  const parser = new EventStreamParser(onEvent, options.maxFrameSize)
   const decoder = new TextDecoder()
   const reader = body.getReader()
   const abort = () => {
@@ -58,9 +68,11 @@ export async function consumeEventStream(
       signal.throwIfAborted()
       if (done) {
         parser.push(decoder.decode())
+        parser.finish()
         break
       }
       parser.push(decoder.decode(value, { stream: true }))
+      if (options.complete?.()) break
     }
   } finally {
     signal.removeEventListener('abort', abort)

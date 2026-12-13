@@ -48,6 +48,7 @@ có thể xem xét framework khi yêu cầu đó xuất hiện.
 
 ## Base đã có
 
+- Widget trợ lý AI: chat SSE, lịch sử hội thoại, khôi phục run và xác nhận đề xuất đặt/hủy/thanh toán. Xem [tích hợp AI](docs/ai-chat.md).
 - Trang chủ responsive; giao diện khi backend lỗi/đang tải/chưa có dữ liệu.
 - Danh sách sân với keyword/city/sportId, query params trên URL, phân trang.
 - Chi tiết sân, ảnh, tiện ích, nội quy.

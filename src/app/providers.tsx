@@ -5,6 +5,7 @@ import { createQueryClient } from './query-client'
 import { session } from '@/shared/auth/session'
 import { ToastViewport } from '@/shared/components/composite/toast'
 import { PageLoadingProvider } from '@/shared/components/page-loading-provider'
+import { ChatWidget } from '@/features/ai/chat-widget'
 
 export function AppProviders({ children }: { children: ReactNode }) {
   const [queryClient] = useState(createQueryClient)
@@ -25,6 +26,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
       <PageLoadingProvider>{children}</PageLoadingProvider>
+      <ChatWidget />
       <ToastViewport />
     </QueryClientProvider>
   )
