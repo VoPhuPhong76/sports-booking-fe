@@ -5,17 +5,38 @@ import { assetUrl } from '@/shared/utils/assets'
 import { formatMoney } from '@/shared/utils/format'
 import './court-discovery.css'
 import type { Court } from '../types'
+import { coverImageSources } from '../image-sources'
 
-export function CourtCard({ court, date }: { court: Court; date?: string }) {
+export function CourtCard({
+  court,
+  date,
+  priority = false,
+}: {
+  court: Court
+  date?: string
+  priority?: boolean
+}) {
   const [failedCover, setFailedCover] = useState<string>()
   const cover = court.coverImageUrl ? assetUrl(court.coverImageUrl) : undefined
+  const sources = coverImageSources(court)
   const detailPath = '/courts/' + court.id + (date ? '?' + new URLSearchParams({ date }) : '')
   const details = date ? null : court.cardDetails
   return (
     <article className="court-card">
       <Link to={detailPath} className="court-media" aria-label={'Xem ' + court.name}>
         {cover && cover !== failedCover ? (
-          <img src={cover} alt={court.name} loading="lazy" onError={() => setFailedCover(cover)} />
+          <img
+            src={cover}
+            srcSet={sources?.srcSet}
+            sizes="(max-width: 430px) calc(100vw - 32px), (max-width: 760px) 50vw, 400px"
+            width={sources?.width}
+            height={sources?.height}
+            alt={court.name}
+            loading={priority ? 'eager' : 'lazy'}
+            fetchPriority={priority ? 'high' : 'auto'}
+            decoding="async"
+            onError={() => setFailedCover(cover)}
+          />
         ) : (
           <div className="court-art" aria-hidden="true">
             <div className="court-lines">

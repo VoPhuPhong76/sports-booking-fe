@@ -1,5 +1,22 @@
 import { expect, test, type Page } from '@playwright/test'
 
+interface GalleryImage {
+  id: string
+  url: string
+  cover: boolean
+  displayOrder: number
+  variants?: Record<
+    string,
+    {
+      url: string
+      width: number
+      height: number
+      sizeBytes: number
+      contentType: string
+    }
+  >
+}
+
 const courtId = '22222222-2222-4222-8222-222222222222'
 const uploadId = '33333333-3333-4333-8333-333333333333'
 const imageId = '44444444-4444-4444-8444-444444444444'
@@ -8,9 +25,18 @@ const png = Buffer.from(
   'base64',
 )
 const envelope = (data: unknown) => ({ code: 'SUCCESS', message: 'OK', data })
-async function setup(page: Page, failFirstVerification = false) {
-  const counts = { put: 0, complete: 0, attached: 0, get: 0 }
-  let gallery: { id: string; url: string; cover: boolean; displayOrder: number }[] = []
+async function setup(
+  page: Page,
+  failFirstVerification = false,
+  delivery: 'private' | 'cdn' = 'private',
+) {
+  const counts = { put: 0, complete: 0, attached: 0, get: 0, access: 0, cdn: 0 }
+  let gallery: GalleryImage[] = []
+  await page.route('https://cdn.example.com/**', (route) => {
+    counts.cdn++
+    expect(route.request().headers().authorization).toBeUndefined()
+    return route.fulfill({ contentType: 'image/png', body: png })
+  })
   await page.route('https://account.r2.cloudflarestorage.com/**', async (route) => {
     const request = route.request()
     expect(request.headers().authorization).toBeUndefined()
@@ -95,15 +121,36 @@ async function setup(page: Page, failFirstVerification = false) {
       gallery = [
         { id: imageId, url: imagesPath + '/' + imageId + '/content', cover: true, displayOrder: 0 },
       ]
+      if (delivery === 'cdn') {
+        const variants = Object.fromEntries(
+          [
+            ['thumbnail', 400],
+            ['card', 800],
+            ['detail', 1600],
+          ].map(([name, width]) => [
+            name,
+            {
+              url: `https://cdn.example.com/court-${width}.png`,
+              width: Number(width),
+              height: Number(width),
+              sizeBytes: png.length,
+              contentType: 'image/png',
+            },
+          ]),
+        )
+        gallery[0] = { ...gallery[0], url: variants.detail.url, variants }
+      }
       return route.fulfill({ status: 201, json: envelope(gallery[0]) })
     }
     if (path === imagesPath && method === 'GET') return route.fulfill({ json: envelope(gallery) })
-    if (path.endsWith('/images/' + imageId + '/access'))
+    if (path.endsWith('/images/' + imageId + '/access')) {
+      counts.access++
       return route.fulfill({
         json: envelope({
           url: 'https://account.r2.cloudflarestorage.com/bucket/assets/image.png?signature=read',
         }),
       })
+    }
     if (path.endsWith('/images/' + imageId + '/content'))
       return route.fulfill({
         status: 302,
@@ -160,5 +207,26 @@ test('verification retry does not upload the bytes again', async ({ page }) => {
   await expect(page.getByText('Đã thêm ảnh.', { exact: true })).toBeVisible()
   expect(counts.put).toBe(1)
   expect(counts.complete).toBe(2)
+  expect(counts.attached).toBe(1)
+})
+
+test('displays optimized CDN renditions after attachment without requesting private access', async ({
+  page,
+}) => {
+  const counts = await setup(page, false, 'cdn')
+  await page.getByRole('button', { name: 'Tải ảnh lên', exact: true }).click()
+  const preview = page.getByAltText('Ảnh đại diện sân')
+  await expect(preview).toBeVisible()
+  await expect(preview).toHaveAttribute(
+    'srcset',
+    /court-400\.png 400w.*court-800\.png 800w.*court-1600\.png 1600w/,
+  )
+  await expect
+    .poll(() => preview.evaluate((element) => (element as HTMLImageElement).naturalWidth))
+    .toBeGreaterThan(0)
+  expect(counts.cdn).toBeGreaterThan(0)
+  expect(counts.access).toBe(0)
+  expect(counts.get).toBe(0)
+  expect(counts.put).toBe(1)
   expect(counts.attached).toBe(1)
 })

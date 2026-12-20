@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { sportSchema } from '@/features/courts/schemas'
 import { apiRequest } from '@/shared/api/client'
+import { assetUrl } from '@/shared/utils/assets'
 
 export const sportStatus = z.enum(['ACTIVE', 'INACTIVE'])
 const managedSport = sportSchema.extend({
@@ -42,6 +43,7 @@ export const sportsAdminApi = {
     return apiRequest<void>('/sports/' + id, { method: 'DELETE', expectedUserId })
   },
   async image(path: string, expectedUserId: string, signal: AbortSignal) {
+    if (/^https?:\/\//i.test(path)) return assetUrl(path)
     const data = z
       .object({ url: z.url({ protocol: /^https?$/ }) })
       .parse(await apiRequest(path.replace(/^\/api\/v1/, ''), { expectedUserId, signal }))

@@ -49,6 +49,7 @@ function SportImage({
       height={large ? 100 : 40}
       style={{ objectFit: 'cover', borderRadius: 6 }}
       loading={large ? 'eager' : 'lazy'}
+      decoding="async"
       onError={() => setFailedUrl(image.data)}
     />
   )

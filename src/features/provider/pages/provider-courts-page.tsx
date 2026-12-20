@@ -14,6 +14,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react'
 import type { Court } from '@/features/courts/types'
+import { coverImageSources } from '@/features/courts/image-sources'
 import {
   Badge,
   DataTable,
@@ -92,7 +93,11 @@ export function Component() {
             <img
               className="provider-court-thumb"
               src={assetUrl(court.coverImageUrl)}
+              srcSet={coverImageSources(court)?.srcSet}
+              sizes="48px"
               alt={court.name}
+              loading="lazy"
+              decoding="async"
             />
           ) : (
             <span className="provider-court-thumb" aria-hidden="true">

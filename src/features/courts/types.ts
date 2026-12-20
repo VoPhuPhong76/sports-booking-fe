@@ -5,12 +5,21 @@ export interface Sport {
   code: string
   name: string
   description: string | null
+  imageUrl?: string | null
+}
+export interface ImageVariant {
+  url: string
+  width: number
+  height: number
+  sizeBytes: number
+  contentType: string
 }
 export interface CourtImage {
   id: string
   url: string
   cover: boolean
   displayOrder: number
+  variants?: Partial<Record<'thumbnail' | 'card' | 'detail', ImageVariant>>
 }
 export interface Court {
   id: string

@@ -7,7 +7,7 @@ import { ArrowLeft, MapPin, Check, ListChecks } from 'lucide-react'
 import { useCourt } from '../queries'
 import { CourtBookingPanel } from '../components/court-booking-panel'
 import { CourtLocationPanel } from '../components/court-location'
-import { assetUrl } from '@/shared/utils/assets'
+import { imageSources } from '../image-sources'
 import { ErrorState, SectionLoadingState } from '@/shared/components/page-state'
 import { usePageLoading } from '@/shared/hooks/use-page-loading'
 import { CourtReviews } from '@/features/reviews/court-reviews'
@@ -61,12 +61,15 @@ export function Component() {
         <div className="detail-gallery">
           {[...data.images]
             .sort((a, b) => Number(b.cover) - Number(a.cover))
-            .map((image) => (
+            .map((image, index) => (
               <img
                 key={image.id}
-                src={assetUrl(image.url)}
+                {...imageSources(image, 'detail')}
+                sizes="(max-width: 430px) calc(100vw - 32px), (max-width: 760px) 50vw, 400px"
                 alt={image.cover ? 'Ảnh đại diện ' + data.name : 'Không gian ' + data.name}
-                loading="lazy"
+                loading={index === 0 ? 'eager' : 'lazy'}
+                fetchPriority={index === 0 ? 'high' : 'auto'}
+                decoding="async"
               />
             ))}
         </div>

@@ -103,7 +103,7 @@ export function ImageUploader({ scope, onUploaded, disabled = false, onBusyChang
             {progress.stage === 'preparing'
               ? 'Đang chuẩn bị…'
               : progress.stage === 'verifying'
-                ? 'Đang kiểm tra ảnh…'
+                ? 'Đang kiểm tra và tối ưu ảnh…'
                 : `Đang tải ảnh: ${progress.percent}%`}
           </p>
           <progress value={progress.percent} max={100} aria-label="Tiến độ tải ảnh" />
