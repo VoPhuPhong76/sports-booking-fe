@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
 import {
   ArrowLeft,
@@ -12,13 +11,12 @@ import {
   RotateCcw,
   SlidersHorizontal,
 } from 'lucide-react'
-import { courtImagesApi } from '@/features/courts/image-api'
+import { CourtImagePreview } from '@/features/courts/components/court-image-preview'
 import { useSports } from '@/features/courts/queries'
 import { usePageLoading } from '@/shared/hooks/use-page-loading'
 import type { Court, CourtImage, CourtLocation, Sport } from '@/features/courts/types'
 import { CourtLocationEditor } from '@/features/courts/components/court-location'
 import { ApiError } from '@/shared/api/errors'
-import { withCurrentUser } from '@/shared/auth/require-user'
 import { session } from '@/shared/auth/session'
 import { useAuth } from '@/shared/auth/use-auth'
 import {
@@ -79,36 +77,19 @@ function CoverThumbnail({
   courtName: string
   image?: CourtImage
 }) {
-  const auth = useAuth()
-  const imageRef = useRef<HTMLImageElement>(null)
-  const query = useQuery({
-    queryKey: ['owned-image', auth.user?.id, courtId, image?.id],
-    queryFn: ({ signal }) =>
-      withCurrentUser(auth.user?.id, () => courtImagesApi.content(courtId, image!.id, signal)),
-    enabled: Boolean(image?.id && auth.user?.id),
-    staleTime: 30_000,
-    retry: false,
-  })
-
-  useEffect(() => {
-    if (!query.data || !imageRef.current) return
-    const nextUrl = URL.createObjectURL(query.data)
-    const element = imageRef.current
-    element.src = nextUrl
-    return () => {
-      element.removeAttribute('src')
-      URL.revokeObjectURL(nextUrl)
-    }
-  }, [query.data])
-
   return (
     <div className="provider-summary-cover">
-      {image && query.data ? (
-        <img ref={imageRef} alt={`Ảnh đại diện ${courtName}`} />
+      {image ? (
+        <CourtImagePreview
+          courtId={courtId}
+          image={image}
+          alt={`Ảnh đại diện ${courtName}`}
+          sizes="240px"
+        />
       ) : (
         <div className="provider-summary-placeholder">
           <MapPin size={24} aria-hidden="true" />
-          <span>{image ? 'Ảnh đại diện sân' : 'Chưa có ảnh đại diện'}</span>
+          <span>Chưa có ảnh đại diện</span>
         </div>
       )}
     </div>

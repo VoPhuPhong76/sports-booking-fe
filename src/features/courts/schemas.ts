@@ -7,11 +7,25 @@ export const sportSchema = z.object({
   description: z.string().nullable(),
   imageUrl: z.string().nullish(),
 })
+const imageVariantSchema = z.object({
+  url: z.string(),
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+  sizeBytes: z.number().int().positive(),
+  contentType: z.string(),
+})
 export const courtImageSchema = z.object({
   id,
   url: z.string(),
   cover: z.boolean(),
   displayOrder: z.number().int(),
+  variants: z
+    .object({
+      thumbnail: imageVariantSchema.optional(),
+      card: imageVariantSchema.optional(),
+      detail: imageVariantSchema.optional(),
+    })
+    .optional(),
 })
 export const courtSchema = z.object({
   id,

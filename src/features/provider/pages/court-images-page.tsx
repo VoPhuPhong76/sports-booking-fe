@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, ExternalLink, Pencil, Star, Trash2 } from 'lucide-react'
 import { Link, useParams } from 'react-router'
+import { CourtImagePreview } from '@/features/courts/components/court-image-preview'
 import { courtImagesApi } from '@/features/courts/image-api'
 import type { CourtImage } from '@/features/courts/types'
 import { withCurrentUser } from '@/shared/auth/require-user'
@@ -22,34 +23,6 @@ import { CourtWorkspaceTabs } from '../components/court-workspace-tabs'
 import { PublishCourtButton } from '../components/publish-court-button'
 import { courtStatusBadgeMap } from '../court-form'
 import { useOwnedCourt } from '../queries'
-
-function Preview({ courtId, image }: { courtId: string; image: CourtImage }) {
-  const auth = useAuth()
-  const query = useQuery({
-    queryKey: ['owned-image', auth.user?.id, courtId, image.id],
-    queryFn: ({ signal }) =>
-      withCurrentUser(auth.user?.id, () => courtImagesApi.content(courtId, image.id, signal)),
-    staleTime: 30_000,
-  })
-  const imageRef = useRef<HTMLImageElement>(null)
-  useEffect(() => {
-    if (!query.data || !imageRef.current) return
-    const nextUrl = URL.createObjectURL(query.data)
-    const element = imageRef.current
-    element.src = nextUrl
-    return () => {
-      element.removeAttribute('src')
-      URL.revokeObjectURL(nextUrl)
-    }
-  }, [query.data])
-  if (query.isError) return <p role="alert">Chưa xem được ảnh.</p>
-  return (
-    <>
-      {query.isPending && <SectionLoadingState label="Đang tải ảnh…" />}
-      <img ref={imageRef} hidden={!query.data} alt={image.cover ? 'Ảnh đại diện sân' : 'Ảnh sân'} />
-    </>
-  )
-}
 
 export function Component() {
   const { id = '' } = useParams()
@@ -162,7 +135,11 @@ function CourtImages() {
             <div className="managed-gallery">
               {query.data.map((image) => (
                 <article className="managed-image" key={image.id}>
-                  <Preview courtId={id} image={image} />
+                  <CourtImagePreview
+                    courtId={id}
+                    image={image}
+                    alt={image.cover ? 'Ảnh đại diện sân' : 'Ảnh sân'}
+                  />
                   {image.cover && (
                     <div style={{ marginTop: 10 }}>
                       <Badge

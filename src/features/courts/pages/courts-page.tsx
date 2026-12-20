@@ -143,8 +143,8 @@ export function Component() {
             </div>
             {courts.data.items.length ? (
               <div className="court-grid">
-                {courts.data.items.map((court) => (
-                  <CourtCard key={court.id} court={court} />
+                {courts.data.items.map((court, index) => (
+                  <CourtCard key={court.id} court={court} priority={index === 0} />
                 ))}
               </div>
             ) : (
