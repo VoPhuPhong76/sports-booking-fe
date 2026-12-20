@@ -513,8 +513,10 @@ test('a lost refresh response signs out all tabs without reusing the token after
 test('recommendations apply the selected sport, time range and budget independently of search', async ({
   page,
 }) => {
+  let booked = false
   await page.route('**/api/v1/recommendations/courts?*', (route) => {
     const params = new URL(route.request().url()).searchParams
+    if (booked && params.has('date')) return route.fulfill({ json: envelope([]) })
     const match = params.has('date')
       ? {
           date: params.get('date'),
@@ -526,23 +528,27 @@ test('recommendations apply the selected sport, time range and budget independen
       : null
     const suggestedCourt = { ...court, name: 'Sân được gợi ý' }
     return route.fulfill({
-      json: envelope([{ court: suggestedCourt, match, personalized: false }]),
+      json: envelope([
+        { court: suggestedCourt, match, personalized: false, averageStars: 4.6, reviewCount: 12 },
+      ]),
     })
   })
 
-  await page.goto('/courts?sportId=' + sportId)
+  await page.goto('/courts?keyword=san&sportId=' + sportId)
   const section = page.getByRole('region', { name: 'Sân gợi ý cho bạn' })
+  await expect(section.getByText(/4.6 · 12 đánh giá/)).toBeVisible()
   await expect(section.getByRole('heading', { name: 'Sân được gợi ý' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Sân thử nghiệm', exact: true })).toBeVisible()
 
   await section.getByLabel('Ngày chơi').fill('2030-06-02')
   await section.getByLabel('Từ giờ').fill('09:00')
   await section.getByLabel('Đến giờ').fill('10:00')
-  await section.getByLabel('Tổng giá tối đa (đ)').fill('100000')
+  await section.getByLabel('Tổng giá tối đa (đ)').fill('100.000')
   const response = page.waitForResponse((item) => item.url().includes('date=2030-06-02'))
   await section.getByRole('button', { name: 'Cập nhật gợi ý' }).click()
   const url = new URL((await response).url())
   expect(Object.fromEntries(url.searchParams)).toEqual({
+    keyword: 'san',
     sportId,
     date: '2030-06-02',
     startTime: '09:00',
@@ -550,4 +556,13 @@ test('recommendations apply the selected sport, time range and budget independen
     maxPrice: '100000',
   })
   await expect(section.getByText(/09:00–10:00/)).toBeVisible()
+  await expect(section.getByText('Trong ngân sách')).toBeVisible()
+  booked = true
+  await section.getByRole('button', { name: 'Cập nhật gợi ý' }).click()
+  await expect(section.getByText(/Chưa có sân phù hợp/)).toBeVisible()
+  await expect(section.getByText(/09:00–10:00/)).toHaveCount(0)
+  await section.getByRole('button', { name: 'Xóa lịch đã chọn' }).click()
+  await expect(section.getByLabel('Ngày chơi')).toHaveValue('')
+  await expect(section.getByLabel('Từ giờ')).toBeDisabled()
+  await expect(section.getByText(/09:00–10:00/)).toHaveCount(0)
 })

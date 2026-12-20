@@ -1,19 +1,23 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
+import { Star, CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { CourtCard } from '@/features/courts/components/court-card'
+import { bookingDate } from '@/features/courts/schedule'
+import { useNow } from '@/shared/hooks/use-now'
 import { useAuth } from '@/shared/auth/use-auth'
 import { Button } from '@/shared/components/button'
 import { SectionLoadingState } from '@/shared/components/page-state'
-import { usePageLoading } from '@/shared/hooks/use-page-loading'
 import { formatMoney } from '@/shared/utils/format'
 import { recommendCourts } from './api'
 import './recommendations.css'
 
 export function CourtRecommendations({
+  keyword,
   city,
   sportId,
   sportCode,
 }: {
+  keyword: string
   city: string
   sportId: string
   sportCode: string
@@ -23,7 +27,11 @@ export function CourtRecommendations({
   const [schedule, setSchedule] = useState('')
   const [date, setDate] = useState('')
   const [validation, setValidation] = useState('')
+  const form = useRef<HTMLFormElement>(null)
+  const cards = useRef<HTMLDivElement>(null)
+  const today = bookingDate(useNow(30_000))
   const params = new URLSearchParams(schedule)
+  if (keyword) params.set('keyword', keyword)
   if (city) params.set('city', city)
   if (sportId) params.set('sportId', sportId)
   if (sportCode) params.set('sportCode', sportCode)
@@ -34,12 +42,33 @@ export function CourtRecommendations({
     retry: false,
   })
 
-  usePageLoading(suggestions.isLoading)
+  function resetSchedule() {
+    form.current?.reset()
+    setDate('')
+    setSchedule('')
+    setValidation('')
+  }
+
+  function scrollCards(direction: number) {
+    const row = cards.current
+    if (row?.firstElementChild)
+      row.scrollBy({ left: direction * (row.firstElementChild.clientWidth + 18) })
+  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const fields = new URLSearchParams()
     const data = new FormData(event.currentTarget)
+    const budget = String(data.get('maxPrice') || '').trim()
+    if (!budget) data.delete('maxPrice')
+    else {
+      const digits = budget.replaceAll('.', '')
+      if (!/^(?:\d+|\d{1,3}(?:\.\d{3})+)$/.test(budget) || digits.length > 13) {
+        setValidation('Nhập tổng giá bằng đồng, ví dụ 300.000.')
+        return
+      }
+      data.set('maxPrice', digits)
+    }
     const start = String(data.get('startTime') || '')
     const end = String(data.get('endTime') || '')
     if ((start || end) && (!start || !end || start >= end)) {
@@ -50,7 +79,12 @@ export function CourtRecommendations({
       if (typeof value === 'string' && value) fields.set(key, value)
     }
     setValidation('')
-    setSchedule(fields.toString())
+    const nextSchedule = fields.toString()
+    if (nextSchedule === schedule) {
+      void suggestions.refetch()
+    } else {
+      setSchedule(nextSchedule)
+    }
   }
 
   return (
@@ -58,13 +92,28 @@ export function CourtRecommendations({
       className="content-panel recommendation-panel"
       aria-labelledby="recommendation-heading"
     >
-      <h2 id="recommendation-heading">Sân gợi ý cho bạn</h2>
-      <form className="recommendation-fields" onSubmit={submit}>
+      <div className="suggestion-heading">
+        <div>
+          <h2 id="recommendation-heading">Sân gợi ý cho bạn</h2>
+          <p className="muted">
+            {schedule
+              ? 'Giá dưới đây là tổng tiền cho khung giờ hiển thị.'
+              : 'Chọn ngày để xem giờ còn trống và tổng tiền cho buổi chơi.'}
+          </p>
+        </div>
+        {(date || schedule) && (
+          <Button variant="ghost" onClick={resetSchedule}>
+            Xóa lịch đã chọn
+          </Button>
+        )}
+      </div>
+      <form ref={form} className="recommendation-fields" onSubmit={submit}>
         <label>
           Ngày chơi
           <input
             name="date"
             type="date"
+            min={today}
             value={date}
             onChange={(event) => setDate(event.target.value)}
           />
@@ -79,9 +128,14 @@ export function CourtRecommendations({
         </label>
         <label>
           Tổng giá tối đa (đ)
-          <input name="maxPrice" type="number" min="0" max="9999999999999" disabled={!date} />
+          <input name="maxPrice" inputMode="numeric" placeholder="Ví dụ 300.000" disabled={!date} />
         </label>
-        <Button type="submit" variant="secondary">
+        <Button
+          type="submit"
+          disabled={!date && !schedule}
+          busy={suggestions.isFetching && !!schedule}
+        >
+          <CalendarDays size={17} aria-hidden="true" />
           Cập nhật gợi ý
         </Button>
       </form>
@@ -95,21 +149,48 @@ export function CourtRecommendations({
           </Button>
         </div>
       )}
-      {suggestions.data?.length === 0 && <p>Chưa có sân gợi ý phù hợp với lựa chọn của bạn.</p>}
+      {suggestions.data?.length === 0 && (
+        <p role="status">
+          {schedule
+            ? 'Chưa có sân phù hợp. Thử đổi giờ, tăng ngân sách hoặc xóa lịch đã chọn.'
+            : 'Chưa có sân gợi ý. Thử bớt từ khóa hoặc mở rộng khu vực tìm kiếm.'}
+        </p>
+      )}
       {Boolean(suggestions.data?.length) && (
-        <div className="court-grid">
-          {suggestions.data?.map(({ court, match, personalized }) => (
-            <div key={court.id} className="recommendation-item">
-              <CourtCard court={court} date={match?.date} />
-              {personalized && <p className="muted">Phù hợp với sở thích của bạn</p>}
+        <div className="court-grid suggestion-cards" key={query} ref={cards}>
+          {suggestions.data?.map(({ court, match, personalized, averageStars, reviewCount }) => (
+            <CourtCard key={court.id} court={court} date={match?.date}>
+              <div className="suggestion-signals">
+                {averageStars != null && !!reviewCount && (
+                  <span>
+                    <Star size={14} fill="currentColor" aria-label="Điểm" />
+                    {averageStars.toFixed(1)} · {reviewCount} đánh giá
+                  </span>
+                )}
+                {personalized && <span>Theo môn hoặc khu vực bạn từng quan tâm</span>}
+                {match && params.has('maxPrice') && <span>Trong ngân sách</span>}
+              </div>
               {match && (
-                <p className="muted">
-                  {match.startTime.slice(0, 5)}–{match.endTime.slice(0, 5)} ·{' '}
-                  {formatMoney(Number(match.totalPrice))}
-                </p>
+                <div className="suggestion-slot">
+                  <span>
+                    {match.date.split('-').reverse().join('/')} · {match.startTime.slice(0, 5)}–
+                    {match.endTime.slice(0, 5)}
+                  </span>
+                  <strong>{formatMoney(Number(match.totalPrice))}</strong>
+                </div>
               )}
-            </div>
+            </CourtCard>
           ))}
+        </div>
+      )}
+      {(suggestions.data?.length ?? 0) > 1 && (
+        <div className="suggestion-nav">
+          <Button variant="secondary" aria-label="Sân trước" onClick={() => scrollCards(-1)}>
+            <ChevronLeft size={18} />
+          </Button>
+          <Button variant="secondary" aria-label="Sân tiếp theo" onClick={() => scrollCards(1)}>
+            <ChevronRight size={18} />
+          </Button>
         </div>
       )}
     </section>
