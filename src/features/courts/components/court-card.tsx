@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { ArrowRight, Clock3, MapPin, Wallet } from 'lucide-react'
 import { Link } from 'react-router'
 import { assetUrl } from '@/shared/utils/assets'
@@ -11,10 +11,12 @@ export function CourtCard({
   court,
   date,
   priority = false,
+  children,
 }: {
   court: Court
   date?: string
   priority?: boolean
+  children?: ReactNode
 }) {
   const [failedCover, setFailedCover] = useState<string>()
   const cover = court.coverImageUrl ? assetUrl(court.coverImageUrl) : undefined
@@ -52,8 +54,17 @@ export function CourtCard({
         </h2>
         <p className="location">
           <MapPin size={16} aria-hidden="true" />
-          <span>{[court.address, court.ward, court.city].filter(Boolean).join(', ')}</span>
+          <span>
+            {[
+              children && court.ward ? court.ward : court.address,
+              children ? null : court.ward,
+              court.city,
+            ]
+              .filter(Boolean)
+              .join(', ')}
+          </span>
         </p>
+        {children}
         {details && (
           <dl className="court-card-facts">
             <div>
@@ -80,7 +91,7 @@ export function CourtCard({
             </div>
           </dl>
         )}
-        {court.amenities.length > 0 && (
+        {!children && court.amenities.length > 0 && (
           <ul className="court-perks" aria-label="Tiện ích">
             {court.amenities.slice(0, 2).map((item, index) => (
               <li key={index}>{item}</li>

@@ -111,6 +111,7 @@ export function Component() {
         </div>
       )}
       <CourtRecommendations
+        keyword={params.get('keyword')?.trim() || ''}
         city={params.get('city') || ''}
         sportId={sportId}
         sportCode={sportCode}

@@ -6,6 +6,8 @@ import { moneySchema, parseResponse } from '@/shared/api/schema'
 const itemSchema = z.object({
   court: courtSchema,
   personalized: z.boolean(),
+  averageStars: z.number().nullish(),
+  reviewCount: z.number().optional(),
   match: z
     .object({
       date: z.string(),
